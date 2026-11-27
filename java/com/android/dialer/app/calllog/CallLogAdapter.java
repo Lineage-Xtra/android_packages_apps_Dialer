@@ -612,6 +612,10 @@ public class CallLogAdapter extends GroupingListAdapter
 
     viewHolder.primaryActionView.setTag(viewHolder);
     viewHolder.quickContactView.setTag(viewHolder);
+    if (viewHolder.expandCollapseButton != null) {
+      viewHolder.expandCollapseButton.setTag(viewHolder);
+      viewHolder.expandCollapseButton.setOnClickListener(expandCollapseListener);
+    }
 
     return viewHolder;
   }
@@ -685,6 +689,9 @@ public class CallLogAdapter extends GroupingListAdapter
     if (isHiddenRow(views.number, c.getLong(CallLogQuery.ID))) {
       views.callLogEntryView.setVisibility(View.GONE);
       views.dayGroupHeader.setVisibility(View.GONE);
+      if (views.actionsView != null) {
+        views.actionsView.setVisibility(View.GONE);
+      }
       return;
     } else {
       views.callLogEntryView.setVisibility(View.VISIBLE);
@@ -991,6 +998,7 @@ public class CallLogAdapter extends GroupingListAdapter
       views.quickContactView.setVisibility(View.VISIBLE);
     }
     callLogListItemHelper.setPhoneCallDetails(views, details);
+    views.updateCallDirectionIndicator();
     if (currentlyExpandedRowId == views.rowId) {
       // In case ViewHolders were added/removed, update the expanded position if the rowIds
       // match so that we can restore the correct expanded state on rebind.

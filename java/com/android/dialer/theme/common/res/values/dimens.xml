@@ -39,5 +39,5 @@
 
   <!-- Padding to be applied to the bottom of lists to make space for the floating action
      button -->
-  <dimen name="floating_action_button_list_bottom_padding">88dp</dimen>
+  <dimen name="floating_action_button_list_bottom_padding">96dp</dimen>
 </resources>

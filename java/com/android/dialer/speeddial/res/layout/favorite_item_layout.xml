@@ -19,31 +19,31 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="8dp"
-    android:layout_marginBottom="12dp">
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="10dp"
+    android:gravity="center_horizontal">
 
   <FrameLayout
       android:id="@+id/avatar_container"
-      android:layout_width="wrap_content"
-      android:layout_height="104dp"
-      android:layout_gravity="center_horizontal"
-      android:layout_marginBottom="8dp"
-      android:minWidth="128dp">
+      android:layout_width="72dp"
+      android:layout_height="72dp"
+      android:layout_gravity="center_horizontal">
 
     <QuickContactBadge
         android:id="@+id/avatar"
-        android:layout_width="104dp"
-        android:layout_height="104dp"
-        android:layout_gravity="center_horizontal"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="center"
         android:clickable="false"
         android:forceDarkAllowed="false" />
 
     <FrameLayout
         android:id="@+id/video_call_container"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="12dp">
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="bottom|end">
 
       <ImageView
           android:layout_width="match_parent"
@@ -51,8 +51,8 @@
           android:src="@drawable/favorite_icon"/>
 
       <ImageView
-          android:layout_width="24dp"
-          android:layout_height="24dp"
+          android:layout_width="18dp"
+          android:layout_height="18dp"
           android:layout_gravity="center"
           android:src="@drawable/quantum_ic_videocam_vd_white_24"/>
     </FrameLayout>
@@ -63,12 +63,13 @@
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_gravity="center_horizontal"
-      android:layout_marginStart="4dp"
-      android:layout_marginEnd="4dp"
-      android:layout_marginTop="8dp"
-      android:layout_marginBottom="1dp"
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="2dp"
+      android:layout_marginTop="6dp"
+      android:ellipsize="end"
+      android:maxLines="1"
       android:fontFamily="@*android:string/config_headlineFontFamilyMedium"
-      android:textSize="14sp"
+      android:textSize="13sp"
       android:gravity="center_horizontal"
       style="@style/Dialer.TextAppearance.Primary"/>
 
@@ -76,10 +77,6 @@
       android:id="@+id/phone_type"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:layout_gravity="center_horizontal"
-      android:layout_marginStart="4dp"
-      android:layout_marginEnd="4dp"
-      android:layout_marginBottom="17dp"
-      android:gravity="center_horizontal"
+      android:visibility="gone"
       style="@style/Dialer.TextAppearance.Secondary"/>
 </LinearLayout>

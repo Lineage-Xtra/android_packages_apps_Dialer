@@ -40,4 +40,17 @@
 
   <!-- Material next track off color-->
   <color name="track_off_color">@android:color/system_neutral2_500</color>
+
+  <!-- M3 Expressive Dialer Home & Navigation colors -->
+  <color name="dialer_home_background_color">@android:color/system_neutral2_50</color>
+  <color name="dialer_calls_sheet_color">@android:color/system_neutral1_0</color>
+  <color name="dialer_call_card_color">@android:color/system_neutral1_50</color>
+  <color name="dialer_call_direction_badge_bg">@android:color/system_accent1_100</color>
+  <color name="dialer_call_direction_icon">@android:color/system_accent1_700</color>
+  <color name="dialer_call_missed_icon">#B3261E</color>
+  <color name="dialer_expand_active_bg">@android:color/system_neutral1_100</color>
+  <color name="dialer_bottom_pill_bg_color">@android:color/system_accent1_100</color>
+  <color name="dialer_bottom_pill_active_color">@android:color/system_neutral1_0</color>
+  <color name="dialer_bottom_pill_icon_active">@android:color/system_neutral1_900</color>
+  <color name="dialer_bottom_pill_icon_inactive">@android:color/system_accent1_700</color>
 </resources>

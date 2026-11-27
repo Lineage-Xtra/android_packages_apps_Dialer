@@ -221,7 +221,6 @@ public class MainSearchController implements SearchBarListener {
       return;
     }
 
-    fab.show();
     toolbar.slideDown(animate, fragmentContainer);
     toolbar.transferQueryFromDialpad(dialpadFragment.getQuery());
     activity.setTitle(R.string.main_activity_label);
@@ -330,8 +329,6 @@ public class MainSearchController implements SearchBarListener {
 
     if (isDialpadVisible()) {
       hideDialpad(animate);
-    } else if (!fab.isShown()) {
-      fab.show();
     }
     showBottomNav();
     updateStatusBarColor(android.R.attr.statusBarColor);

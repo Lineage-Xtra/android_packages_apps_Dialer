@@ -22,7 +22,6 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.util.AttributeSet;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -31,16 +30,12 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.FloatRange;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.Px;
 import androidx.annotation.StringRes;
 
 import com.android.dialer.R;
 import com.android.dialer.common.Assert;
 import com.android.dialer.common.MathUtil;
-import com.android.dialer.util.DialerUtils;
 import com.android.incallui.answer.impl.utils.Interpolators;
-
-import com.google.android.material.navigation.NavigationBarItemView;
 
 /** Navigation item in a bottom nav. */
 final class BottomNavItem extends LinearLayout {
@@ -66,7 +61,7 @@ final class BottomNavItem extends LinearLayout {
   protected void onFinishInflate() {
     super.onFinishInflate();
     activeIndicatorView = findViewById(R.id.active_indicator);
-    activeIndicatorView.setBackgroundResource(R.drawable.pill);
+    activeIndicatorView.setBackgroundResource(R.drawable.bottom_nav_active_pill);
     image = findViewById(R.id.bottom_nav_item_image);
     text = findViewById(R.id.bottom_nav_item_text);
     notificationBadge = findViewById(R.id.notification_badge);
@@ -76,9 +71,10 @@ final class BottomNavItem extends LinearLayout {
   @Override
   public void setSelected(boolean selected) {
     super.setSelected(selected);
-    int colorId = selected
-            ? DialerUtils.resolveColor(getContext(), android.R.attr.textColorPrimary)
-            : DialerUtils.resolveColor(getContext(), android.R.attr.textColorSecondary);
+    int colorId = getContext().getColor(
+        selected
+            ? R.color.dialer_bottom_pill_icon_active
+            : R.color.dialer_bottom_pill_icon_inactive);
     image.setImageResource(selected ? drawableResSelected : drawableRes);
     image.setImageTintList(ColorStateList.valueOf(colorId));
     text.setTextColor(colorId);
@@ -124,7 +120,11 @@ final class BottomNavItem extends LinearLayout {
     this.drawableRes = drawableRes;
     this.drawableResSelected = drawableResSelected;
     text.setText(stringRes);
+    setContentDescription(getContext().getString(stringRes));
     image.setImageResource(drawableRes);
+    image.setImageTintList(
+        ColorStateList.valueOf(
+            getContext().getColor(R.color.dialer_bottom_pill_icon_inactive)));
   }
 
   void setNotificationCount(int count) {
@@ -139,20 +139,6 @@ final class BottomNavItem extends LinearLayout {
       }
       notificationBadge.setVisibility(View.VISIBLE);
       notificationBadge.setText(countString);
-
-      @Px int margin;
-      if (countString.length() == 1) {
-        margin = getContext().getResources().getDimensionPixelSize(R.dimen.badge_margin_length_1);
-      } else if (countString.length() == 2) {
-        margin = getContext().getResources().getDimensionPixelSize(R.dimen.badge_margin_length_2);
-      } else {
-        margin = getContext().getResources().getDimensionPixelSize(R.dimen.badge_margin_length_3);
-      }
-
-      FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) image.getLayoutParams();
-      params.setMarginStart(margin);
-      params.setMarginEnd(margin);
-      image.setLayoutParams(params);
     }
   }
 

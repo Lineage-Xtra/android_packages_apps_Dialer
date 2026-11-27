@@ -475,6 +475,19 @@ public class CallLogFragment extends Fragment
     }
   }
 
+  public int getCallTypeFilter() {
+    return callTypeFilter;
+  }
+
+  public void setCallTypeFilter(int filterType) {
+    if (callTypeFilter == filterType) {
+      return;
+    }
+    callTypeFilter = filterType;
+    updateEmptyMessage(filterType);
+    fetchCalls();
+  }
+
   @Override
   public void fetchCalls() {
     callLogQueryHandler.fetchCalls(callTypeFilter, dateLimit);
@@ -503,11 +516,13 @@ public class CallLogFragment extends Fragment
       case Calls.MISSED_TYPE:
         messageId = R.string.call_log_missed_empty;
         break;
-      case Calls.VOICEMAIL_TYPE:
-        messageId = R.string.call_log_voicemail_empty;
-        break;
+      case Calls.INCOMING_TYPE:
+      case Calls.OUTGOING_TYPE:
       case CallLogQueryHandler.CALL_TYPE_ALL:
         messageId = R.string.call_log_all_empty;
+        break;
+      case Calls.VOICEMAIL_TYPE:
+        messageId = R.string.call_log_voicemail_empty;
         break;
       default:
         throw new IllegalArgumentException(

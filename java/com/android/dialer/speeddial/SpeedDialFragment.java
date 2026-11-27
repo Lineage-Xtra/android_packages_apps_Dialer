@@ -117,11 +117,14 @@ public class SpeedDialFragment extends Fragment {
   private final SpeedDialHeaderListener headerListener = new SpeedDialFragmentHeaderListener();
   private final SpeedDialSuggestedListener suggestedListener = new SpeedDialSuggestedListener();
 
+  private static final String ARG_HOME_MODE = "home_mode";
+
   private SpeedDialAdapter adapter;
   private SupportUiListener<ImmutableList<SpeedDialUiItem>> speedDialLoaderListener;
   private SpeedDialFavoritesListener favoritesListener;
 
   private EmptyContentView emptyContentView;
+  private boolean isHomeMode;
 
   /**
    * We update the UI every time the fragment is resumed. This boolean suppresses that functionality
@@ -160,11 +163,20 @@ public class SpeedDialFragment extends Fragment {
     return new SpeedDialFragment();
   }
 
+  public static SpeedDialFragment newHomeInstance() {
+    SpeedDialFragment fragment = new SpeedDialFragment();
+    Bundle args = new Bundle();
+    args.putBoolean(ARG_HOME_MODE, true);
+    fragment.setArguments(args);
+    return fragment;
+  }
+
   @Nullable
   @Override
   public View onCreateView(
       LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
     LogUtil.enterBlock("SpeedDialFragment.onCreateView");
+    isHomeMode = getArguments() != null && getArguments().getBoolean(ARG_HOME_MODE, false);
     View rootLayout = inflater.inflate(R.layout.fragment_speed_dial, container, false);
     emptyContentView = rootLayout.findViewById(R.id.speed_dial_empty_content_view);
     emptyContentView.setImage(R.drawable.empty_speed_dial);
@@ -174,8 +186,9 @@ public class SpeedDialFragment extends Fragment {
             .createUiListener(getChildFragmentManager(), "speed_dial_loader_listener");
 
     // Setup our RecyclerView
+    int spanCount = isHomeMode ? 4 : 3;
     SpeedDialLayoutManager layoutManager =
-        new SpeedDialLayoutManager(getContext(), 3 /* spanCount */);
+        new SpeedDialLayoutManager(getContext(), spanCount);
     favoritesListener =
         new SpeedDialFavoritesListener(
             getActivity(),
@@ -189,17 +202,35 @@ public class SpeedDialFragment extends Fragment {
             favoritesListener,
             suggestedListener,
             headerListener,
-            FragmentUtils.getParentUnsafe(this, HostInterface.class));
+            FragmentUtils.getParentUnsafe(this, HostInterface.class),
+            isHomeMode);
     layoutManager.setSpanSizeLookup(adapter.getSpanSizeLookup());
     RecyclerView recyclerView = rootLayout.findViewById(R.id.speed_dial_recycler_view);
+    if (isHomeMode) {
+      ViewGroup.LayoutParams rootParams = rootLayout.getLayoutParams();
+      if (rootParams != null) {
+        rootParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        rootLayout.setLayoutParams(rootParams);
+      }
+      ViewGroup.MarginLayoutParams rvParams =
+          (ViewGroup.MarginLayoutParams) recyclerView.getLayoutParams();
+      rvParams.topMargin = 0;
+      rvParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+      recyclerView.setLayoutParams(rvParams);
+      recyclerView.setPadding(
+          recyclerView.getPaddingStart(), 8, recyclerView.getPaddingEnd(), 8);
+      recyclerView.setNestedScrollingEnabled(false);
+    }
     recyclerView.setLayoutManager(layoutManager);
     recyclerView.setAdapter(adapter);
 
-    // Setup drag and drop touch helper
-    ItemTouchHelper.Callback callback = new SpeedDialItemTouchHelperCallback(adapter);
-    ItemTouchHelper touchHelper = new ItemTouchHelper(callback);
-    touchHelper.attachToRecyclerView(recyclerView);
-    adapter.setItemTouchHelper(touchHelper);
+    if (!isHomeMode) {
+      // Setup drag and drop touch helper
+      ItemTouchHelper.Callback callback = new SpeedDialItemTouchHelperCallback(adapter);
+      ItemTouchHelper touchHelper = new ItemTouchHelper(callback);
+      touchHelper.attachToRecyclerView(recyclerView);
+      adapter.setItemTouchHelper(touchHelper);
+    }
     return rootLayout;
   }
 
@@ -275,6 +306,10 @@ public class SpeedDialFragment extends Fragment {
     adapter.notifyDataSetChanged();
     maybeShowNoContactsEmptyContentView();
 
+    if (isHomeMode && getParentFragment() instanceof FavoritesHost) {
+      ((FavoritesHost) getParentFragment()).setFavoritesVisible(adapter.getItemCount() > 0);
+    }
+
     if (getActivity() != null) {
       FragmentUtils.getParentUnsafe(this, HostInterface.class)
           .setHasFrequents(adapter.hasFrequents());
@@ -288,6 +323,14 @@ public class SpeedDialFragment extends Fragment {
       return false;
     }
 
+    if (isHomeMode) {
+      emptyContentView.setVisibility(View.GONE);
+      if (getParentFragment() instanceof FavoritesHost) {
+        ((FavoritesHost) getParentFragment()).setFavoritesVisible(false);
+      }
+      return true;
+    }
+
     emptyContentView.setVisibility(View.VISIBLE);
     emptyContentView.setActionLabel(R.string.speed_dial_turn_on_contacts_permission);
     emptyContentView.setDescription(R.string.speed_dial_contacts_permission_description);
@@ -298,7 +341,7 @@ public class SpeedDialFragment extends Fragment {
   }
 
   private void maybeShowNoContactsEmptyContentView() {
-    if (adapter.getItemCount() != 0) {
+    if (isHomeMode || adapter.getItemCount() != 0) {
       emptyContentView.setVisibility(View.GONE);
       return;
     }
@@ -636,5 +679,10 @@ public class SpeedDialFragment extends Fragment {
     void setHasFrequents(boolean hasFrequents);
 
     void dragFavorite(boolean start);
+  }
+
+  /** Optional host interface implemented by a parent fragment wrapping Home favorites. */
+  public interface FavoritesHost {
+    void setFavoritesVisible(boolean visible);
   }
 }

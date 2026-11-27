@@ -35,7 +35,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Dialer Bottom Nav Bar for {@link MainActivity}. */
+/** Floating 3-up pill bottom toolbar for {@link MainActivity}. */
 public final class BottomNavBar extends LinearLayout {
 
   /** Index for each tab in the bottom nav. */
@@ -57,11 +57,11 @@ public final class BottomNavBar extends LinearLayout {
 
   private final List<OnBottomNavTabSelectedListener> listeners = new ArrayList<>();
 
-  private BottomNavItem speedDial;
-  private BottomNavItem callLog;
-  private BottomNavItem contacts;
-  private BottomNavItem voicemail;
-  private @TabIndex int selectedTab;
+  private BottomNavItem homeTab;
+  private BottomNavItem contactsTab;
+  private BottomNavItem keypadTab;
+  private BottomNavItem voicemailTab;
+  private @TabIndex int selectedTab = TabIndex.NONE;
 
   public BottomNavBar(Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
@@ -70,51 +70,57 @@ public final class BottomNavBar extends LinearLayout {
   @Override
   protected void onFinishInflate() {
     super.onFinishInflate();
-    speedDial = findViewById(R.id.speed_dial_tab);
-    callLog = findViewById(R.id.call_log_tab);
-    contacts = findViewById(R.id.contacts_tab);
-    voicemail = findViewById(R.id.voicemail_tab);
+    homeTab = findViewById(R.id.home_tab);
+    contactsTab = findViewById(R.id.contacts_tab);
+    keypadTab = findViewById(R.id.keypad_tab);
+    voicemailTab = findViewById(R.id.voicemail_tab);
 
-    speedDial.setup(R.string.tab_title_speed_dial, R.drawable.quantum_ic_star_outline_vd_theme_24,
-            R.drawable.quantum_ic_star_vd_theme_24);
-    callLog.setup(R.string.tab_title_call_history, R.drawable.quantum_ic_access_time_vd_theme_24,
-            R.drawable.quantum_ic_clock_filled_vd_theme_24);
-    contacts.setup(R.string.tab_all_contacts, R.drawable.quantum_ic_people_outline_vd_theme_24,
-            R.drawable.quantum_ic_people_vd_theme_24);
-    voicemail.setup(R.string.tab_title_voicemail, R.drawable.quantum_ic_voicemail_vd_theme_24,
-            R.drawable.quantum_ic_voicemail_vd_theme_24);
+    homeTab.setup(
+        R.string.main_activity_label,
+        R.drawable.quantum_ic_call_vd_theme_24,
+        R.drawable.quantum_ic_call_vd_theme_24);
+    contactsTab.setup(
+        R.string.tab_all_contacts,
+        R.drawable.ic_contacts_app_24,
+        R.drawable.ic_contacts_app_24);
+    keypadTab.setup(
+        R.string.dialpad_button_content_description,
+        R.drawable.quantum_ic_dialpad_vd_theme_24,
+        R.drawable.quantum_ic_dialpad_vd_theme_24);
+    voicemailTab.setup(
+        R.string.tab_title_voicemail,
+        R.drawable.quantum_ic_voicemail_vd_theme_24,
+        R.drawable.quantum_ic_voicemail_vd_theme_24);
 
-    speedDial.setOnClickListener(v -> selectTab(TabIndex.SPEED_DIAL));
-    callLog.setOnClickListener(v -> selectTab(TabIndex.CALL_LOG));
-    contacts.setOnClickListener(v -> selectTab(TabIndex.CONTACTS));
-    voicemail.setOnClickListener(v -> selectTab(TabIndex.VOICEMAIL));
+    homeTab.setOnClickListener(v -> selectTab(TabIndex.SPEED_DIAL));
+    contactsTab.setOnClickListener(v -> selectTab(TabIndex.CONTACTS));
+    keypadTab.setOnClickListener(v -> notifyKeypadSelected());
+    voicemailTab.setOnClickListener(v -> selectTab(TabIndex.VOICEMAIL));
+    keypadTab.setSelected(false);
   }
 
   private void setSelected(View view) {
-    speedDial.setSelected(view == speedDial);
-    callLog.setSelected(view == callLog);
-    contacts.setSelected(view == contacts);
-    voicemail.setSelected(view == voicemail);
+    homeTab.setSelected(view == homeTab);
+    contactsTab.setSelected(view == contactsTab);
+    keypadTab.setSelected(false);
+    voicemailTab.setSelected(view == voicemailTab);
   }
 
   /**
-   * Select tab for uesr and non-user click.
+   * Select tab for user and non-user click.
    *
    * @param tab {@link TabIndex}
    */
   public void selectTab(@TabIndex int tab) {
-    if (tab == TabIndex.SPEED_DIAL) {
+    if (tab == TabIndex.SPEED_DIAL || tab == TabIndex.CALL_LOG) {
       selectedTab = TabIndex.SPEED_DIAL;
-      setSelected(speedDial);
-    } else if (tab == TabIndex.CALL_LOG) {
-      selectedTab = TabIndex.CALL_LOG;
-      setSelected(callLog);
+      setSelected(homeTab);
     } else if (tab == TabIndex.CONTACTS) {
       selectedTab = TabIndex.CONTACTS;
-      setSelected(contacts);
+      setSelected(contactsTab);
     } else if (tab == TabIndex.VOICEMAIL) {
       selectedTab = TabIndex.VOICEMAIL;
-      setSelected(voicemail);
+      setSelected(voicemailTab);
     } else {
       throw new IllegalStateException("Invalid tab: " + tab);
     }
@@ -126,33 +132,31 @@ public final class BottomNavBar extends LinearLayout {
    * Displays or hides the voicemail tab.
    *
    * <p>In the event that the voicemail tab was earlier visible but is now no longer visible, we
-   * move to the speed dial tab.
+   * move to the Home tab.
    *
    * @param showTab whether to hide or show the voicemail
    */
   public void showVoicemail(boolean showTab) {
     LogUtil.i("OldMainActivityPeer.showVoicemail", "showing Tab:%b", showTab);
-    int voicemailpreviousVisibility = voicemail.getVisibility();
-    voicemail.setVisibility(showTab ? View.VISIBLE : View.GONE);
-    int voicemailcurrentVisibility = voicemail.getVisibility();
+    int voicemailPreviousVisibility = voicemailTab.getVisibility();
+    voicemailTab.setVisibility(showTab ? View.VISIBLE : View.GONE);
+    int voicemailCurrentVisibility = voicemailTab.getVisibility();
 
-    if (voicemailpreviousVisibility != voicemailcurrentVisibility
-        && voicemailpreviousVisibility == View.VISIBLE
+    if (voicemailPreviousVisibility != voicemailCurrentVisibility
+        && voicemailPreviousVisibility == View.VISIBLE
         && getSelectedTab() == TabIndex.VOICEMAIL) {
-      LogUtil.i("OldMainActivityPeer.showVoicemail", "hid VM tab and moved to speed dial tab");
+      LogUtil.i("OldMainActivityPeer.showVoicemail", "hid VM tab and moved to Home tab");
       selectTab(TabIndex.SPEED_DIAL);
     }
   }
 
   public void setNotificationCount(@TabIndex int tab, int count) {
-    if (tab == TabIndex.SPEED_DIAL) {
-      speedDial.setNotificationCount(count);
-    } else if (tab == TabIndex.CALL_LOG) {
-      callLog.setNotificationCount(count);
+    if (tab == TabIndex.SPEED_DIAL || tab == TabIndex.CALL_LOG) {
+      homeTab.setNotificationCount(count);
     } else if (tab == TabIndex.CONTACTS) {
-      contacts.setNotificationCount(count);
+      // Contacts is accessed outside the 3-up pill bar; no badge to update here.
     } else if (tab == TabIndex.VOICEMAIL) {
-      voicemail.setNotificationCount(count);
+      voicemailTab.setNotificationCount(count);
     } else {
       throw new IllegalStateException("Invalid tab: " + tab);
     }
@@ -160,6 +164,12 @@ public final class BottomNavBar extends LinearLayout {
 
   public void addOnTabSelectedListener(OnBottomNavTabSelectedListener listener) {
     listeners.add(listener);
+  }
+
+  private void notifyKeypadSelected() {
+    for (OnBottomNavTabSelectedListener listener : listeners) {
+      listener.onKeypadSelected();
+    }
   }
 
   private void updateListeners(@TabIndex int tabIndex) {
@@ -191,7 +201,7 @@ public final class BottomNavBar extends LinearLayout {
   /** Listener for bottom nav tab's on click events. */
   public interface OnBottomNavTabSelectedListener {
 
-    /** Speed dial tab was clicked. */
+    /** Home (Favorites + Calls) tab was clicked. */
     void onSpeedDialSelected();
 
     /** Call Log tab was clicked. */
@@ -202,5 +212,8 @@ public final class BottomNavBar extends LinearLayout {
 
     /** Voicemail tab was clicked. */
     void onVoicemailSelected();
+
+    /** Keypad button in the floating pill was clicked. */
+    default void onKeypadSelected() {}
   }
 }

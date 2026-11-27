@@ -18,17 +18,11 @@
 package com.android.dialer.app.calllog;
 
 import android.Manifest.permission;
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.AnimatorSet;
-import android.animation.ArgbEvaluator;
-import android.animation.TimeInterpolator;
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Resources;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.provider.BlockedNumberContract;
 import android.provider.CallLog;
@@ -42,13 +36,12 @@ import android.text.BidiFormatter;
 import android.text.TextDirectionHeuristics;
 import android.text.TextUtils;
 import android.transition.TransitionManager;
+import android.util.TypedValue;
 import android.view.ContextMenu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
-import android.view.animation.AccelerateDecelerateInterpolator;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -115,6 +108,13 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
   public final CardView callLogEntryView;
   /** The actionable view which places a call to the number corresponding to the call log row. */
   public final ImageView primaryActionButtonView;
+  /** The chevron button that expands or collapses inline actions. */
+  public final ImageView expandCollapseButton;
+  /** Leading direction badge / standalone direction circle views. */
+  public final View callDirectionBadge;
+  public final ImageView callDirectionBadgeIcon;
+  public final View callDirectionStandalone;
+  public final ImageView callDirectionStandaloneIcon;
 
   private final Context context;
   @Nullable
@@ -264,6 +264,12 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
     this.primaryActionButtonView = primaryActionButtonView;
     this.workIconView = rootView.findViewById(R.id.work_profile_icon);
     this.checkBoxView = rootView.findViewById(R.id.quick_contact_checkbox);
+    this.expandCollapseButton = rootView.findViewById(R.id.expand_collapse_button);
+    this.callDirectionBadge = rootView.findViewById(R.id.call_direction_badge);
+    this.callDirectionBadgeIcon = rootView.findViewById(R.id.call_direction_badge_icon);
+    this.callDirectionStandalone = rootView.findViewById(R.id.call_direction_standalone);
+    this.callDirectionStandaloneIcon =
+        rootView.findViewById(R.id.call_direction_standalone_icon);
 
     // Set text height to false on the TextViews so they don't have extra padding.
     phoneCallDetailsViews.nameView.setElegantTextHeight(false);
@@ -721,6 +727,8 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
       // inflated so we should hide it in this case.
       if (actionsView != null) {
         animateActions(false);
+      } else {
+        updateExpandCollapseButton(false);
       }
       TransitionManager.endTransitions((ViewGroup) rootView);
     }
@@ -728,67 +736,87 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
   }
 
   private void animateActions(boolean shouldExpand) {
-    boolean isExpanded = actionsView.getVisibility() == View.VISIBLE;
-    if (shouldExpand == isExpanded) {
+    if (actionsView == null) {
       return;
     }
-    Resources res = context.getResources();
-    actionsView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-    int currentHeight = callLogEntryView.getMeasuredHeight();
-    int additionalHeight = actionsView.getMeasuredHeight();
+    actionsView.setVisibility(shouldExpand ? View.VISIBLE : View.GONE);
+    updateExpandCollapseButton(shouldExpand);
+  }
 
-    int targetHeight;
-    int colorFrom, colorTo;
-    TimeInterpolator interpolator;
-    int targetVisibility;
-    float targetElevation;
-    if (shouldExpand) {
-      targetHeight = currentHeight + additionalHeight;
-      colorFrom = res.getColor(android.R.color.transparent, context.getTheme());
-      colorTo  = res.getColor(R.color.cardBackgroundColor, context.getTheme());
-      interpolator = new AccelerateDecelerateInterpolator();
-      targetVisibility = View.VISIBLE;
-      targetElevation = 4f;
+  private void updateExpandCollapseButton(boolean isExpanded) {
+    if (expandCollapseButton == null) {
+      return;
+    }
+    if (isExpanded) {
+      expandCollapseButton.setImageResource(R.drawable.ic_expand_less_24);
+      expandCollapseButton.setBackgroundResource(R.drawable.expand_button_active_bg);
     } else {
-      targetHeight = currentHeight - additionalHeight;
-      colorFrom  = res.getColor(R.color.cardBackgroundColor, context.getTheme());
-      colorTo = res.getColor(android.R.color.transparent, context.getTheme());
-      interpolator = new DecelerateInterpolator();
-      targetVisibility = View.GONE;
-      targetElevation = 0f;
-      // need to do this before animating, otherwise the color changes are weird
-      callLogEntryView.setCardElevation(targetElevation);
+      expandCollapseButton.setImageResource(R.drawable.ic_expand_more_24);
+      TypedValue outValue = new TypedValue();
+      context
+          .getTheme()
+          .resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true);
+      expandCollapseButton.setBackgroundResource(outValue.resourceId);
+    }
+  }
+
+  public void updateCallDirectionIndicator() {
+    if (checkBoxView.getVisibility() == View.VISIBLE) {
+      if (callDirectionBadge != null) {
+        callDirectionBadge.setVisibility(View.GONE);
+      }
+      if (callDirectionStandalone != null) {
+        callDirectionStandalone.setVisibility(View.GONE);
+      }
+      return;
     }
 
-    ValueAnimator heightAnimator = ValueAnimator.ofInt(currentHeight, targetHeight);
-    heightAnimator.addUpdateListener(animation -> {
-      callLogEntryView.getLayoutParams().height = (int) animation.getAnimatedValue();
-      callLogEntryView.requestLayout();
-    });
-    heightAnimator.setInterpolator(interpolator);
-    heightAnimator.setDuration(200);
+    int iconRes;
+    int tintRes = R.color.dialer_call_direction_icon;
+    switch (callType) {
+      case Calls.OUTGOING_TYPE:
+        iconRes = R.drawable.quantum_ic_call_made_vd_theme_24;
+        break;
+      case Calls.MISSED_TYPE:
+        iconRes = R.drawable.quantum_ic_call_missed_vd_theme_24;
+        tintRes = R.color.dialer_call_missed_icon;
+        break;
+      case Calls.VOICEMAIL_TYPE:
+        iconRes = R.drawable.quantum_ic_voicemail_vd_theme_24;
+        break;
+      case Calls.INCOMING_TYPE:
+      default:
+        iconRes = R.drawable.quantum_ic_call_received_vd_theme_24;
+        break;
+    }
+    ColorStateList tintList = ColorStateList.valueOf(context.getColor(tintRes));
 
-    ValueAnimator colorAnimator = ValueAnimator.ofObject(new ArgbEvaluator(), colorFrom, colorTo);
-    colorAnimator.setDuration(200);
-    colorAnimator.addUpdateListener(animator -> callLogEntryView.setCardBackgroundColor(
-            (int) animator.getAnimatedValue()));
-
-    AnimatorSet animatorSet = new AnimatorSet();
-    animatorSet.playTogether(heightAnimator, colorAnimator);
-    animatorSet.addListener(new AnimatorListenerAdapter() {
-      @Override
-      public void onAnimationEnd(Animator animation) {
-        super.onAnimationEnd(animation);
-        actionsView.setVisibility(targetVisibility);
-        callLogEntryView.setCardElevation(targetElevation);
-
-        // we need to set this so we can expand again
-        ViewGroup.LayoutParams params = callLogEntryView.getLayoutParams();
-        params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        callLogEntryView.setLayoutParams(params);
+    boolean hasSavedContactName = info != null && !TextUtils.isEmpty(info.name);
+    if (hasSavedContactName || isBlocked || isSpam) {
+      quickContactView.setVisibility(View.VISIBLE);
+      if (callDirectionStandalone != null) {
+        callDirectionStandalone.setVisibility(View.GONE);
       }
-    });
-    animatorSet.start();
+      if (callDirectionBadge != null && callDirectionBadgeIcon != null) {
+        if (isBlocked || isSpam) {
+          callDirectionBadge.setVisibility(View.GONE);
+        } else {
+          callDirectionBadge.setVisibility(View.VISIBLE);
+          callDirectionBadgeIcon.setImageResource(iconRes);
+          callDirectionBadgeIcon.setImageTintList(tintList);
+        }
+      }
+    } else {
+      quickContactView.setVisibility(View.GONE);
+      if (callDirectionBadge != null) {
+        callDirectionBadge.setVisibility(View.GONE);
+      }
+      if (callDirectionStandalone != null && callDirectionStandaloneIcon != null) {
+        callDirectionStandalone.setVisibility(View.VISIBLE);
+        callDirectionStandaloneIcon.setImageResource(iconRes);
+        callDirectionStandaloneIcon.setImageTintList(tintList);
+      }
+    }
   }
 
   public void updatePhoto() {

@@ -86,6 +86,7 @@ public final class SpeedDialAdapter extends RecyclerView.Adapter<RecyclerView.Vi
   private final SuggestedContactsListener suggestedListener;
   private final SpeedDialHeaderListener headerListener;
   private final HostInterface hostInterface;
+  private final boolean homeMode;
 
   private final Map<Integer, Integer> positionToRowTypeMap = new ArrayMap<>();
   private List<SpeedDialUiItem> speedDialUiItems;
@@ -102,11 +103,22 @@ public final class SpeedDialAdapter extends RecyclerView.Adapter<RecyclerView.Vi
       SuggestedContactsListener suggestedListener,
       SpeedDialHeaderListener headerListener,
       HostInterface hostInterface) {
+    this(context, favoritesListener, suggestedListener, headerListener, hostInterface, false);
+  }
+
+  public SpeedDialAdapter(
+      Context context,
+      FavoriteContactsListener favoritesListener,
+      SuggestedContactsListener suggestedListener,
+      SpeedDialHeaderListener headerListener,
+      HostInterface hostInterface,
+      boolean homeMode) {
     this.context = context;
     this.favoritesListener = favoritesListener;
     this.suggestedListener = suggestedListener;
     this.headerListener = headerListener;
     this.hostInterface = hostInterface;
+    this.homeMode = homeMode;
   }
 
   @Override
@@ -153,7 +165,8 @@ public final class SpeedDialAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         ((HeaderViewHolder) holder).showAddButton(false);
         return;
       case RowType.STARRED:
-        ((FavoritesViewHolder) holder).bind(context, speedDialUiItems.get(position - 2));
+        int itemIndex = homeMode ? position : position - 2;
+        ((FavoritesViewHolder) holder).bind(context, speedDialUiItems.get(itemIndex));
         // Removed item might come back
         FrameLayout avatarContainer = ((FavoritesViewHolder) holder).getAvatarContainer();
         avatarContainer.setScaleX(1);
@@ -191,6 +204,16 @@ public final class SpeedDialAdapter extends RecyclerView.Adapter<RecyclerView.Vi
   private void updatePositionToRowTypeMap() {
     positionToRowTypeMap.clear();
     if (speedDialUiItems.isEmpty()) {
+      return;
+    }
+
+    if (homeMode) {
+      int pos = 0;
+      for (int i = 0; i < speedDialUiItems.size(); i++) {
+        if (speedDialUiItems.get(i).isStarred()) {
+          positionToRowTypeMap.put(pos++, RowType.STARRED);
+        }
+      }
       return;
     }
 

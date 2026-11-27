@@ -27,4 +27,15 @@
   <!-- Content description for the button that displays the dialpad
        [CHAR LIMIT=NONE] -->
   <string name="dialpad_button_content_description">key pad</string>
+
+  <!-- Calls section header on Dialer Home -->
+  <string name="dialer_calls_header">Calls</string>
+  <string name="dialer_calls_filter_description">Filter calls</string>
+  <string name="dialer_calls_filter_all">All calls</string>
+  <string name="dialer_calls_filter_missed">Missed calls</string>
+  <string name="dialer_calls_filter_incoming">Incoming calls</string>
+  <string name="dialer_calls_filter_outgoing">Outgoing calls</string>
+  <string name="dialer_calls_filter_missed_label">Missed</string>
+  <string name="dialer_calls_filter_incoming_label">Incoming</string>
+  <string name="dialer_calls_filter_outgoing_label">Outgoing</string>
 </resources>

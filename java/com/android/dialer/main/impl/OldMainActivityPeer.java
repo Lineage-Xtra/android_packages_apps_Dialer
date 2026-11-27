@@ -250,6 +250,25 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
 
     searchController = getNewMainSearchController(bottomNav, fab, toolbar, snackbarContainer);
     toolbar.setSearchBarListener(searchController);
+    bottomNav.addOnTabSelectedListener(
+        new OnBottomNavTabSelectedListener() {
+          @Override
+          public void onSpeedDialSelected() {}
+
+          @Override
+          public void onCallLogSelected() {}
+
+          @Override
+          public void onContactsSelected() {}
+
+          @Override
+          public void onVoicemailSelected() {}
+
+          @Override
+          public void onKeypadSelected() {
+            searchController.showDialpad(true);
+          }
+        });
 
     onDialpadQueryChangedListener = getNewOnDialpadQueryChangedListener(searchController);
     dialpadListener =
@@ -668,11 +687,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
     @Override
     public void enableFloatingButton(boolean enabled) {
       LogUtil.i("MainCallLogHost.enableFloatingButton", "enabled: " + enabled);
-      if (enabled) {
-        fab.show();
-      } else {
-        fab.hide();
-      }
+      fab.hide();
     }
   }
 
@@ -853,7 +868,9 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
     }
 
     private void setCurrentTab(@TabIndex int tabIndex) {
-      if (currentTab == TabIndex.CALL_LOG && tabIndex != TabIndex.CALL_LOG) {
+      boolean wasOnCalls = currentTab == TabIndex.CALL_LOG || currentTab == TabIndex.SPEED_DIAL;
+      boolean isOnCalls = tabIndex == TabIndex.CALL_LOG || tabIndex == TabIndex.SPEED_DIAL;
+      if (wasOnCalls && !isOnCalls) {
         markMissedCallsAsReadAndRemoveNotification();
       }
       currentTab = tabIndex;
@@ -887,7 +904,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
      * threshold.
      */
     private boolean viewedCallLogTabPastTimeThreshold() {
-      return currentTab == TabIndex.CALL_LOG
+      return (currentTab == TabIndex.CALL_LOG || currentTab == TabIndex.SPEED_DIAL)
           && timeSelected != -1
           && System.currentTimeMillis() - timeSelected > TimeUnit.SECONDS.toMillis(3);
     }
@@ -939,8 +956,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
   private static final class MainBottomNavBarBottomNavTabListener
       implements OnBottomNavTabSelectedListener {
 
-    private static final String SPEED_DIAL_TAG = "speed_dial";
-    private static final String CALL_LOG_TAG = "call_log";
+    private static final String HOME_TAG = "dialer_home";
     private static final String CONTACTS_TAG = "contacts";
     private static final String VOICEMAIL_TAG = "voicemail";
 
@@ -965,30 +981,26 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
     @Override
     public void onSpeedDialSelected() {
       LogUtil.enterBlock("MainBottomNavBarBottomNavTabListener.onSpeedDialSelected");
-      if (selectedTab == TabIndex.SPEED_DIAL) {
-        return;
-      }
-      selectedTab = TabIndex.SPEED_DIAL;
-
-      Fragment fragment = fragmentManager.findFragmentByTag(SPEED_DIAL_TAG);
-      showFragment(fragment == null ? SpeedDialFragment.newInstance() : fragment, SPEED_DIAL_TAG);
-
-      fab.show();
+      showHomeFragment();
     }
 
     @Override
     public void onCallLogSelected() {
       LogUtil.enterBlock("MainBottomNavBarBottomNavTabListener.onCallLogSelected");
-      if (selectedTab == TabIndex.CALL_LOG) {
+      showHomeFragment();
+      showPromotionBottomSheet(activity, bottomSheet);
+    }
+
+    private void showHomeFragment() {
+      if (selectedTab == TabIndex.SPEED_DIAL) {
         return;
       }
-      selectedTab = TabIndex.CALL_LOG;
+      selectedTab = TabIndex.SPEED_DIAL;
 
-      Fragment fragment = fragmentManager.findFragmentByTag(CALL_LOG_TAG);
-      showFragment(fragment == null ? new CallLogFragment() : fragment, CALL_LOG_TAG);
+      Fragment fragment = fragmentManager.findFragmentByTag(HOME_TAG);
+      showFragment(fragment == null ? DialerHomeFragment.newInstance() : fragment, HOME_TAG);
 
-      fab.show();
-      showPromotionBottomSheet(activity, bottomSheet);
+      fab.hide();
     }
 
     private static void showPromotionBottomSheet(Context context, View view) {
@@ -1032,7 +1044,7 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
       showFragment(
           fragment == null ? ContactsFragment.newInstance(Header.ADD_CONTACT) : fragment,
           CONTACTS_TAG);
-      fab.show();
+      fab.hide();
     }
 
     @Override
@@ -1068,14 +1080,12 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
         @Nullable Fragment fragment,
         String tag) {
       LogUtil.enterBlock("MainBottomNavBarBottomNavTabListener.showFragment");
-      Fragment speedDial = fragmentManager.findFragmentByTag(SPEED_DIAL_TAG);
-      Fragment callLog = fragmentManager.findFragmentByTag(CALL_LOG_TAG);
+      Fragment home = fragmentManager.findFragmentByTag(HOME_TAG);
       Fragment contacts = fragmentManager.findFragmentByTag(CONTACTS_TAG);
       Fragment voicemail = fragmentManager.findFragmentByTag(VOICEMAIL_TAG);
 
       FragmentTransaction transaction = fragmentManager.beginTransaction();
-      boolean fragmentShown = showIfEqualElseHide(transaction, fragment, speedDial);
-      fragmentShown |= showIfEqualElseHide(transaction, fragment, callLog);
+      boolean fragmentShown = showIfEqualElseHide(transaction, fragment, home);
       fragmentShown |= showIfEqualElseHide(transaction, fragment, contacts);
       fragmentShown |= showIfEqualElseHide(transaction, fragment, voicemail);
 
