@@ -111,6 +111,7 @@ public final class NewSearchFragment extends Fragment
 
   private static final String KEY_QUERY = "key_query";
   private static final String KEY_CALL_INITIATION_TYPE = "key_call_initiation_type";
+  private static final String KEY_DIALPAD_OPEN = "key_dialpad_open";
 
   private EmptyContentView emptyContentView;
   private RecyclerView recyclerView;
@@ -121,6 +122,7 @@ public final class NewSearchFragment extends Fragment
   private String rawNumber;
   private CallInitiationType.Type callInitiationType = CallInitiationType.Type.UNKNOWN_INITIATION;
   private @SearchScope int searchScope = SearchScope.NONE;
+  private boolean dialpadOpen;
 
   // Information about all local & remote directories (including ID, display name, etc, but not
   // the contacts in them).
@@ -197,6 +199,7 @@ public final class NewSearchFragment extends Fragment
     }
 
     if (savedInstanceState != null) {
+      dialpadOpen = savedInstanceState.getBoolean(KEY_DIALPAD_OPEN, false);
       setQuery(
           savedInstanceState.getString(KEY_QUERY),
           CallInitiationType.Type.forNumber(savedInstanceState.getInt(KEY_CALL_INITIATION_TYPE)));
@@ -213,6 +216,7 @@ public final class NewSearchFragment extends Fragment
     super.onSaveInstanceState(outState);
     outState.putInt(KEY_CALL_INITIATION_TYPE, callInitiationType.getNumber());
     outState.putString(KEY_QUERY, query);
+    outState.putBoolean(KEY_DIALPAD_OPEN, dialpadOpen);
   }
 
   private void initLoaders() {
@@ -282,6 +286,13 @@ public final class NewSearchFragment extends Fragment
       adapter.setNearbyPlacesCursor(null);
     } else if (loader instanceof DirectoryContactsCursorLoader) {
       adapter.setDirectoryContactsCursor(null);
+    }
+  }
+
+  public void setDialpadOpen(boolean dialpadOpen) {
+    this.dialpadOpen = dialpadOpen;
+    if (adapter != null) {
+      adapter.setSearchActions(getActions());
     }
   }
 
@@ -477,7 +488,7 @@ public final class NewSearchFragment extends Fragment
    * the list of supported actions, see {@link SearchActionViewHolder.Action}.
    */
   private List<Integer> getActions() {
-    if (isRegularSearch() && searchScope == SearchScope.NONE) {
+    if (isRegularSearch() && !dialpadOpen && searchScope == SearchScope.NONE) {
       if (TextUtils.isEmpty(query)) {
         return Arrays.asList(
             Action.CMD_START_CALL,

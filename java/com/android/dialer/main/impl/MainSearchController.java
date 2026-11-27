@@ -103,6 +103,7 @@ public class MainSearchController implements SearchBarListener {
 
   private boolean callPlacedFromSearch;
   private boolean requestingPermission;
+  private boolean isOpeningDialpad;
 
   private DialpadFragment dialpadFragment;
   private NewSearchFragment searchFragment;
@@ -160,8 +161,13 @@ public class MainSearchController implements SearchBarListener {
     }
 
     fab.hide();
-    toolbar.slideUp(animate, fragmentContainer);
-    toolbar.expand(animate, Optional.empty(), /* requestFocus */ false);
+    isOpeningDialpad = true;
+    try {
+      toolbar.slideUp(animate, fragmentContainer);
+      toolbar.expand(animate, Optional.empty(), /* requestFocus */ false);
+    } finally {
+      isOpeningDialpad = false;
+    }
 
     activity.setTitle(R.string.dialpad_activity_title);
 
@@ -175,6 +181,7 @@ public class MainSearchController implements SearchBarListener {
     } else if (!isSearchVisible()) {
       transaction.show(searchFragment);
     }
+    searchFragment.setDialpadOpen(true);
 
     // Show Dialpad
     if (dialpadFragment == null) {
@@ -185,6 +192,7 @@ public class MainSearchController implements SearchBarListener {
     } else {
       dialpadFragment.setStartedFromNewIntent(fromNewIntent);
       transaction.show(dialpadFragment);
+      searchFragment.setQuery(dialpadFragment.getQuery(), CallInitiationType.Type.DIALPAD);
     }
     transaction.commit();
 
@@ -222,6 +230,9 @@ public class MainSearchController implements SearchBarListener {
       return;
     }
 
+    if (searchFragment != null) {
+      searchFragment.setDialpadOpen(false);
+    }
     toolbar.slideDown(animate, fragmentContainer);
     toolbar.transferQueryFromDialpad(dialpadFragment.getQuery());
     activity.setTitle(R.string.main_activity_label);
@@ -334,6 +345,7 @@ public class MainSearchController implements SearchBarListener {
     showBottomNav();
     updateStatusBarColor(android.R.attr.statusBarColor);
     toolbar.collapse(animate);
+    searchFragment.setDialpadOpen(false);
     activity.getSupportFragmentManager().beginTransaction().hide(searchFragment).commit();
 
     // Clear the dialpad so the phone number isn't persisted between search sessions.
@@ -410,6 +422,7 @@ public class MainSearchController implements SearchBarListener {
       transaction.show(searchFragment);
     }
 
+    searchFragment.setDialpadOpen(false);
     searchFragment.setQuery(query.orElse(""), CallInitiationType.Type.REGULAR_SEARCH);
 
     if (activity.isSafeToCommitTransactions()) {
@@ -428,6 +441,9 @@ public class MainSearchController implements SearchBarListener {
   @Override
   public void onSearchQueryUpdated(String query) {
     if (searchFragment != null) {
+      if (isOpeningDialpad || isDialpadVisible()) {
+        return;
+      }
       searchFragment.setQuery(query, CallInitiationType.Type.REGULAR_SEARCH);
     }
   }
