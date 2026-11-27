@@ -354,7 +354,7 @@ public class MissedCallNotifier implements Worker<Pair<Integer, String>, Void> {
         if (!PhoneNumberHelper.isUriNumber(call.number)) {
           builder.addAction(
               new Notification.Action.Builder(
-                      Icon.createWithResource(context, R.drawable.quantum_ic_message_vd_theme_24),
+                      Icon.createWithResource(context, R.drawable.ic_messages_app_24),
                       context.getString(R.string.notification_missedCall_message),
                       createSendSmsFromNotificationPendingIntent(call.number, call.callsUri))
                   .build());

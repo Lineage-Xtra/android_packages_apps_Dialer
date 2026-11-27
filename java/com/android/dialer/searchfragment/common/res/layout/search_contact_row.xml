@@ -120,7 +120,7 @@
 
       <ImageView
           style="@style/CallLogActionIconStyle"
-          android:src="@drawable/quantum_ic_message_vd_theme_24"/>
+          android:src="@drawable/ic_messages_app_24"/>
 
       <TextView
           style="@style/CallLogActionTextStyle"

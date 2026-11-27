@@ -256,7 +256,7 @@ final class SearchBarView extends FrameLayout {
           scopeChipLabel.setText(R.string.search_scope_call);
           break;
         case SearchScope.MESSAGE:
-          scopeChipIcon.setImageResource(R.drawable.quantum_ic_message_vd_theme_24);
+          scopeChipIcon.setImageResource(R.drawable.ic_messages_app_24);
           scopeChipLabel.setText(R.string.search_scope_message);
           break;
         case SearchScope.EMAIL:

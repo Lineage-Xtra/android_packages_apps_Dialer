@@ -92,6 +92,6 @@ public class IntentModule implements HistoryItemActionModule {
         context,
         IntentUtil.getSendSmsIntent(number),
         R.string.send_a_message,
-        R.drawable.quantum_ic_message_vd_theme_24);
+        R.drawable.ic_messages_app_24);
   }
 }

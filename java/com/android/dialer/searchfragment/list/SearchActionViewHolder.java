@@ -119,7 +119,7 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
         break;
       case Action.SEND_SMS:
         actionText.setText(R.string.search_shortcut_send_sms_message);
-        actionImage.setImageResource(R.drawable.quantum_ic_message_vd_theme_24);
+        actionImage.setImageResource(R.drawable.ic_messages_app_24);
         break;
       case Action.MAKE_VOICE_CALL:
         actionText.setText(context.getString(R.string.search_shortcut_make_voice_call, query));
@@ -135,7 +135,7 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
         actionText.setText(R.string.search_cmd_send_message_title);
         actionSubtext.setText(R.string.search_cmd_send_message_keyword);
         actionSubtext.setVisibility(View.VISIBLE);
-        actionImage.setImageResource(R.drawable.quantum_ic_message_vd_theme_24);
+        actionImage.setImageResource(R.drawable.ic_messages_app_24);
         break;
       case Action.CMD_SEND_EMAIL:
         actionText.setText(R.string.search_cmd_send_email_title);
