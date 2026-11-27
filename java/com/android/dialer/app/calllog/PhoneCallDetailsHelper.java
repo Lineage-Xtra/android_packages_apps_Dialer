@@ -46,8 +46,6 @@ import java.util.concurrent.TimeUnit;
 
 /** Helper class to fill in the views in {@link PhoneCallDetailsViews}. */
 public class PhoneCallDetailsHelper {
-  /** The maximum number of icons will be shown to represent the call types in a group. */
-  private static final int MAX_CALL_TYPE_ICONS = 3;
 
   private final Context context;
   private final Resources resources;
@@ -98,38 +96,28 @@ public class PhoneCallDetailsHelper {
 
   /** Fills the call details views with content. */
   public void setPhoneCallDetails(PhoneCallDetailsViews views, PhoneCallDetails details) {
-    // Display up to a given number of icons.
+    // Call direction is shown on the avatar badge; only keep call feature badges here.
     views.callTypeIcons.clear();
     int count = details.callTypes.length;
-    boolean isVoicemail = false;
-    for (int index = 0; index < count && index < MAX_CALL_TYPE_ICONS; ++index) {
-      views.callTypeIcons.add(details.callTypes[index]);
-      if (index == 0) {
-        isVoicemail = details.callTypes[index] == Calls.VOICEMAIL_TYPE;
-      }
-    }
-
-    // Show the video icon if the call had video enabled.
-    views.callTypeIcons.setShowVideo(
-        (details.features & Calls.FEATURES_VIDEO) == Calls.FEATURES_VIDEO);
-    views.callTypeIcons.setShowHd(
-        (details.features & Calls.FEATURES_HD_CALL) == Calls.FEATURES_HD_CALL);
-    views.callTypeIcons.setShowWifi(
-        MotorolaUtils.shouldShowWifiIconInCallLog(context, details.features));
-    views.callTypeIcons.setShowAssistedDialed(
+    boolean isVideo = (details.features & Calls.FEATURES_VIDEO) == Calls.FEATURES_VIDEO;
+    boolean isHd = (details.features & Calls.FEATURES_HD_CALL) == Calls.FEATURES_HD_CALL;
+    boolean isWifi = MotorolaUtils.shouldShowWifiIconInCallLog(context, details.features);
+    boolean isAssistedDialed =
         (details.features & TelephonyManagerCompat.FEATURES_ASSISTED_DIALING)
-            == TelephonyManagerCompat.FEATURES_ASSISTED_DIALING);
-    views.callTypeIcons.setShowRtt((details.features & Calls.FEATURES_RTT) == Calls.FEATURES_RTT);
-    views.callTypeIcons.requestLayout();
-    views.callTypeIcons.setVisibility(View.VISIBLE);
+            == TelephonyManagerCompat.FEATURES_ASSISTED_DIALING;
+    boolean isRtt = (details.features & Calls.FEATURES_RTT) == Calls.FEATURES_RTT;
 
-    // Show the total call count only if there are more than the maximum number of icons.
-    final Integer callCount;
-    if (count > MAX_CALL_TYPE_ICONS) {
-      callCount = count;
-    } else {
-      callCount = null;
-    }
+    views.callTypeIcons.setShowVideo(isVideo);
+    views.callTypeIcons.setShowHd(isHd);
+    views.callTypeIcons.setShowWifi(isWifi);
+    views.callTypeIcons.setShowAssistedDialed(isAssistedDialed);
+    views.callTypeIcons.setShowRtt(isRtt);
+    views.callTypeIcons.requestLayout();
+    boolean hasFeatureIcons = isVideo || isHd || isWifi || isAssistedDialed || isRtt;
+    views.callTypeIcons.setVisibility(hasFeatureIcons ? View.VISIBLE : View.GONE);
+
+    // Show the total call count whenever multiple calls are grouped into one entry.
+    final Integer callCount = count > 1 ? count : null;
 
     // Set the call count, location, date and if voicemail, set the duration.
     setDetailText(views, callCount, details);
