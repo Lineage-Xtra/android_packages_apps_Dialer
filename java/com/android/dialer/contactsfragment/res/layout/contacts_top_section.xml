@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: The LineageOS Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/contacts_top_section_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+  <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/contacts_favorites_recycler"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:paddingStart="14dp"
+      android:paddingEnd="14dp"
+      android:paddingTop="4dp"
+      android:paddingBottom="8dp"
+      android:clipToPadding="false"
+      android:nestedScrollingEnabled="false"
+      android:visibility="gone"/>
+
+  <LinearLayout
+      android:id="@+id/contacts_events_container"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingTop="4dp"
+      android:paddingBottom="8dp"
+      android:visibility="gone"/>
+</LinearLayout>

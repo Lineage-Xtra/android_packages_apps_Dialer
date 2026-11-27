@@ -550,6 +550,10 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
     @Override
     public void onContactSelected(ImageView photo, Uri contactUri, long contactId) {
       // TODO(calderwoodra): Add impression logging
+      if (photo == null) {
+        context.startActivity(new Intent(Intent.ACTION_VIEW, contactUri));
+        return;
+      }
       QuickContact.showQuickContact(
           context, photo, contactUri, QuickContact.MODE_LARGE, null /* excludeMimes */);
     }

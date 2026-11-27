@@ -35,21 +35,25 @@ import com.android.dialer.common.LogUtil;
 import com.android.dialer.contactphoto.ContactPhotoManager;
 import com.android.dialer.contactsfragment.ContactsFragment.Header;
 import com.android.dialer.contactsfragment.ContactsFragment.OnContactSelectedListener;
+import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.FavoriteContactItem;
+import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.UpcomingEventItem;
 import com.android.dialer.lettertile.LetterTileDrawable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Collections;
+import java.util.List;
 
 /** List adapter for the union of all contacts associated with every account on the device. */
 final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
   private static final int UNKNOWN_VIEW_TYPE = 0;
-  private static final int ADD_CONTACT_VIEW_TYPE = 1;
+  private static final int TOP_SECTION_VIEW_TYPE = 1;
   private static final int CONTACT_VIEW_TYPE = 2;
 
   /** An Enum for the different row view types shown by this adapter. */
   @Retention(RetentionPolicy.SOURCE)
-  @IntDef({UNKNOWN_VIEW_TYPE, ADD_CONTACT_VIEW_TYPE, CONTACT_VIEW_TYPE})
+  @IntDef({UNKNOWN_VIEW_TYPE, TOP_SECTION_VIEW_TYPE, CONTACT_VIEW_TYPE})
   @interface ContactsViewType {}
 
   private final ArrayMap<ContactViewHolder, Integer> holderMap = new ArrayMap<>();
@@ -64,6 +68,9 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   // Cursor with list of contacts
   private Cursor cursor;
 
+  private List<FavoriteContactItem> favorites = Collections.emptyList();
+  private List<UpcomingEventItem> upcomingEvents = Collections.emptyList();
+
   ContactsAdapter(
       Context context, @Header int header, OnContactSelectedListener onContactSelectedListener) {
     this.context = context;
@@ -71,31 +78,46 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     this.onContactSelectedListener = Assert.isNotNull(onContactSelectedListener);
   }
 
+  void setTopSectionData(
+      List<FavoriteContactItem> favorites, List<UpcomingEventItem> upcomingEvents) {
+    this.favorites = favorites != null ? favorites : Collections.emptyList();
+    this.upcomingEvents = upcomingEvents != null ? upcomingEvents : Collections.emptyList();
+    notifyDataSetChanged();
+  }
+
   void updateCursor(Cursor cursor) {
     this.cursor = cursor;
     headers = cursor.getExtras().getStringArray(Contacts.EXTRA_ADDRESS_BOOK_INDEX_TITLES);
     counts = cursor.getExtras().getIntArray(Contacts.EXTRA_ADDRESS_BOOK_INDEX_COUNTS);
-    if (counts != null) {
-      int sum = 0;
-      for (int count : counts) {
-        sum += count;
-      }
+    if (headers == null) {
+      headers = new String[0];
+    }
+    if (counts == null) {
+      counts = new int[0];
+    }
+    int sum = 0;
+    for (int count : counts) {
+      sum += count;
+    }
 
-      if (sum != cursor.getCount()) {
-        LogUtil.e(
-            "ContactsAdapter", "Count sum (%d) != cursor count (%d).", sum, cursor.getCount());
-      }
+    if (sum != cursor.getCount()) {
+      LogUtil.e("ContactsAdapter", "Count sum (%d) != cursor count (%d).", sum, cursor.getCount());
     }
     notifyDataSetChanged();
+  }
+
+  private boolean hasTopSection() {
+    return header != Header.NONE && (!favorites.isEmpty() || !upcomingEvents.isEmpty());
   }
 
   @Override
   public RecyclerView.ViewHolder onCreateViewHolder(
       ViewGroup parent, @ContactsViewType int viewType) {
     switch (viewType) {
-      case ADD_CONTACT_VIEW_TYPE:
-        return new AddContactViewHolder(
-            LayoutInflater.from(context).inflate(R.layout.add_contact_row, parent, false));
+      case TOP_SECTION_VIEW_TYPE:
+        return new ContactsTopSectionViewHolder(
+            LayoutInflater.from(context).inflate(R.layout.contacts_top_section, parent, false),
+            onContactSelectedListener);
       case CONTACT_VIEW_TYPE:
         return new ContactViewHolder(
             LayoutInflater.from(context).inflate(R.layout.contact_row, parent, false),
@@ -108,19 +130,18 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
   @Override
   public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int position) {
-    if (viewHolder instanceof AddContactViewHolder) {
+    if (viewHolder instanceof ContactsTopSectionViewHolder) {
+      ((ContactsTopSectionViewHolder) viewHolder).bind(favorites, upcomingEvents);
       return;
     }
 
     ContactViewHolder contactViewHolder = (ContactViewHolder) viewHolder;
     holderMap.put(contactViewHolder, position);
-    cursor.moveToPosition(position);
-    if (header != Header.NONE) {
-      cursor.moveToPrevious();
-    }
+    int cursorPos = hasTopSection() ? position - 1 : position;
+    cursor.moveToPosition(cursorPos);
 
     String name = getDisplayName(cursor);
-    String header = getHeaderString(position);
+    String sectionHeader = getHeaderString(position);
     Uri contactUri = getContactUri(cursor);
 
     ContactPhotoManager.getInstance(context)
@@ -135,21 +156,26 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     String photoDescription = context.getString(R.string.description_quick_contact_for, name);
     contactViewHolder.getPhoto().setContentDescription(photoDescription);
 
-    // Always show the view holder's header if it's the first item in the list. Otherwise, compare
-    // it to the previous element and only show the anchored header if the row elements fall into
-    // the same sublists.
-    boolean showHeader = position == 0 || !header.equals(getHeaderString(position - 1));
-    contactViewHolder.bind(header, name, contactUri, getContactId(cursor), showHeader);
+    int firstContactPos = hasTopSection() ? 1 : 0;
+    boolean isFirstInSection =
+        position == firstContactPos || !sectionHeader.equals(getHeaderString(position - 1));
+    boolean isLastInSection =
+        position == getItemCount() - 1 || !sectionHeader.equals(getHeaderString(position + 1));
+
+    contactViewHolder.bind(
+        sectionHeader,
+        name,
+        contactUri,
+        getContactId(cursor),
+        isFirstInSection,
+        isFirstInSection,
+        isLastInSection);
   }
 
-  /**
-   * Returns {@link #ADD_CONTACT_VIEW_TYPE} if the adapter was initialized with {@link
-   * Header#ADD_CONTACT} and the position is 0. Otherwise, {@link #CONTACT_VIEW_TYPE}.
-   */
   @Override
   public @ContactsViewType int getItemViewType(int position) {
-    if (header != Header.NONE && position == 0) {
-      return ADD_CONTACT_VIEW_TYPE;
+    if (hasTopSection() && position == 0) {
+      return TOP_SECTION_VIEW_TYPE;
     }
     return CONTACT_VIEW_TYPE;
   }
@@ -163,20 +189,20 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   }
 
   void refreshHeaders() {
+    int firstContactPos = hasTopSection() ? 1 : 0;
     for (ContactViewHolder holder : holderMap.keySet()) {
       int position = holderMap.get(holder);
       boolean showHeader =
-          position == 0 || !getHeaderString(position).equals(getHeaderString(position - 1));
-      int visibility = showHeader ? View.VISIBLE : View.INVISIBLE;
-      holder.getHeaderView().setVisibility(visibility);
+          position == firstContactPos
+              || !getHeaderString(position).equals(getHeaderString(position - 1));
+      holder.getHeaderView().setVisibility(showHeader ? View.VISIBLE : View.GONE);
     }
   }
 
   @Override
   public int getItemCount() {
     int count = cursor == null || cursor.isClosed() ? 0 : cursor.getCount();
-    // Manually insert the header if one exists.
-    if (header != Header.NONE) {
+    if (hasTopSection()) {
       count++;
     }
     return count;
@@ -206,18 +232,22 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   }
 
   String getHeaderString(int position) {
-    if (header != Header.NONE) {
+    if (hasTopSection()) {
       if (position == 0) {
-        return "+";
+        return "★";
       }
       position--;
     }
 
+    if (headers.length == 0 || counts.length == 0 || position < 0) {
+      return "";
+    }
+
     int index = -1;
     int sum = 0;
-    while (sum <= position) {
+    while (sum <= position && index + 1 < counts.length) {
       sum += counts[++index];
     }
-    return headers[index];
+    return index >= 0 && index < headers.length ? headers[index] : "";
   }
 }

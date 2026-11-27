@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: The LineageOS Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+  <string name="contacts_add_fab_description">Create new contact</string>
+  <string name="contacts_event_anniversary_today"><xliff:g id="name">%1$s</xliff:g>\u2019s anniversary today</string>
+  <string name="contacts_event_anniversary_tomorrow"><xliff:g id="name">%1$s</xliff:g>\u2019s anniversary tomorrow</string>
+  <string name="contacts_event_anniversary_in_days"><xliff:g id="name">%1$s</xliff:g>\u2019s anniversary in <xliff:g id="days">%2$d</xliff:g> days</string>
+  <string name="contacts_event_birthday_today"><xliff:g id="name">%1$s</xliff:g>\u2019s birthday today</string>
+  <string name="contacts_event_birthday_tomorrow"><xliff:g id="name">%1$s</xliff:g>\u2019s birthday tomorrow</string>
+  <string name="contacts_event_birthday_in_days"><xliff:g id="name">%1$s</xliff:g>\u2019s birthday in <xliff:g id="days">%2$d</xliff:g> days</string>
+</resources>

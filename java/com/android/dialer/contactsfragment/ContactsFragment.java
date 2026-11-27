@@ -25,6 +25,10 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Event;
+import android.provider.ContactsContract.Contacts;
+import android.provider.ContactsContract.Data;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.View.OnScrollChangeListener;
@@ -46,15 +50,33 @@ import com.android.dialer.R;
 import com.android.dialer.common.Assert;
 import com.android.dialer.common.FragmentUtils;
 import com.android.dialer.common.LogUtil;
+import com.android.dialer.common.concurrent.DialerExecutorComponent;
+import com.android.dialer.common.concurrent.ThreadUtil;
+import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.FavoriteContactItem;
+import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.UpcomingEventItem;
+import com.android.dialer.speeddial.loader.SpeedDialUiItem;
+import com.android.dialer.speeddial.loader.UiItemLoaderComponent;
 import com.android.dialer.util.DialerUtils;
 import com.android.dialer.util.IntentUtil;
 import com.android.dialer.util.PermissionsUtil;
 import com.android.dialer.widget.EmptyContentView;
 import com.android.dialer.widget.EmptyContentView.OnEmptyViewActionButtonClickedListener;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.FutureCallback;
+import com.google.common.util.concurrent.Futures;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** Fragment containing a list of all contacts. */
 public class ContactsFragment extends Fragment
@@ -102,11 +124,14 @@ public class ContactsFragment extends Fragment
   private LinearLayoutManager manager;
   private ContactsAdapter adapter;
   private EmptyContentView emptyContentView;
+  private View addContactFab;
 
   private @Header int header;
 
   private boolean hasPhoneNumbers;
   private String query;
+  private List<FavoriteContactItem> loadedFavorites = new ArrayList<>();
+  private List<UpcomingEventItem> loadedEvents = new ArrayList<>();
 
   /**
    * Used to get a configured instance of ContactsFragment.
@@ -195,6 +220,17 @@ public class ContactsFragment extends Fragment
     emptyContentView.setImage(R.drawable.empty_contacts);
     emptyContentView.setActionClickedListener(this);
 
+    addContactFab = view.findViewById(R.id.contacts_add_fab);
+    if (addContactFab != null) {
+      addContactFab.setVisibility(header == Header.NONE ? View.GONE : View.VISIBLE);
+      addContactFab.setOnClickListener(
+          v ->
+              DialerUtils.startActivityWithErrorToast(
+                  getContext(),
+                  IntentUtil.getNewContactIntent(),
+                  R.string.add_contact_not_available));
+    }
+
     if (PermissionsUtil.hasContactsReadPermissions(getContext())) {
       loadContacts();
     } else {
@@ -202,6 +238,9 @@ public class ContactsFragment extends Fragment
       emptyContentView.setActionLabel(R.string.permission_single_turn_on);
       emptyContentView.setVisibility(View.VISIBLE);
       recyclerView.setVisibility(View.GONE);
+      if (addContactFab != null) {
+        addContactFab.setVisibility(View.GONE);
+      }
     }
 
     return view;
@@ -214,6 +253,7 @@ public class ContactsFragment extends Fragment
         && isAdded()
         && PermissionsUtil.hasContactsReadPermissions(getContext())) {
       LoaderManager.getInstance(this).restartLoader(0, null, this);
+      loadTopSectionData();
     }
   }
 
@@ -236,6 +276,9 @@ public class ContactsFragment extends Fragment
     } else {
       emptyContentView.setVisibility(View.GONE);
       recyclerView.setVisibility(View.VISIBLE);
+      if (addContactFab != null && header != Header.NONE) {
+        addContactFab.setVisibility(View.VISIBLE);
+      }
       adapter.updateCursor(cursor);
 
       fastScroller.setup(adapter, manager);
@@ -262,13 +305,6 @@ public class ContactsFragment extends Fragment
   @Override
   public void onScrollChange(View v, int scrollX, int scrollY, int oldScrollX, int oldScrollY) {
     fastScroller.updateContainerAndScrollBarPosition(recyclerView);
-    int firstVisibleItem = manager.findFirstVisibleItemPosition();
-    int firstCompletelyVisible = manager.findFirstCompletelyVisibleItemPosition();
-    if (firstCompletelyVisible == RecyclerView.NO_POSITION) {
-      // No items are visible, so there are no headers to update.
-      return;
-    }
-    String anchoredHeaderString = adapter.getHeaderString(firstCompletelyVisible);
 
     OnContactsListScrolledListener listener =
         FragmentUtils.getParent(this, OnContactsListScrolledListener.class);
@@ -277,29 +313,6 @@ public class ContactsFragment extends Fragment
           recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING
               || fastScroller.isDragStarted());
     }
-
-    // If the user swipes to the top of the list very quickly, there is some strange behavior
-    // between this method updating headers and adapter#onBindViewHolder updating headers.
-    // To overcome this, we refresh the headers to ensure they are correct.
-    if (firstVisibleItem == firstCompletelyVisible && firstVisibleItem == 0) {
-      adapter.refreshHeaders();
-      anchoredHeader.setVisibility(View.INVISIBLE);
-    } else if (firstVisibleItem != 0) { // skip the add contact row
-      if (adapter.getHeaderString(firstVisibleItem).equals(anchoredHeaderString)) {
-        anchoredHeader.setText(anchoredHeaderString);
-        anchoredHeader.setVisibility(View.VISIBLE);
-        getContactHolder(firstVisibleItem).getHeaderView().setVisibility(View.INVISIBLE);
-        getContactHolder(firstCompletelyVisible).getHeaderView().setVisibility(View.INVISIBLE);
-      } else {
-        anchoredHeader.setVisibility(View.INVISIBLE);
-        getContactHolder(firstVisibleItem).getHeaderView().setVisibility(View.VISIBLE);
-        getContactHolder(firstCompletelyVisible).getHeaderView().setVisibility(View.VISIBLE);
-      }
-    }
-  }
-
-  private ContactViewHolder getContactHolder(int position) {
-    return ((ContactViewHolder) recyclerView.findViewHolderForAdapterPosition(position));
   }
 
   @Override
@@ -333,12 +346,199 @@ public class ContactsFragment extends Fragment
     if (listener != null) {
       listener.onContactsFragmentHiddenChanged(hidden);
     }
+    if (!hidden && isAdded() && adapter != null && getContext() != null) {
+      loadTopSectionData();
+    }
   }
 
   private void loadContacts() {
     LoaderManager.getInstance(this).initLoader(0, null, this);
     recyclerView.setVisibility(View.VISIBLE);
     emptyContentView.setVisibility(View.GONE);
+    if (addContactFab != null && header != Header.NONE) {
+      addContactFab.setVisibility(View.VISIBLE);
+    }
+    loadTopSectionData();
+  }
+
+  private void loadTopSectionData() {
+    if (header == Header.NONE
+        || getContext() == null
+        || !PermissionsUtil.hasContactsReadPermissions(getContext())) {
+      return;
+    }
+    final Context appContext = getContext().getApplicationContext();
+    Futures.addCallback(
+        UiItemLoaderComponent.get(appContext).speedDialUiItemMutator().loadSpeedDialUiItems(),
+        new FutureCallback<ImmutableList<SpeedDialUiItem>>() {
+          @Override
+          public void onSuccess(ImmutableList<SpeedDialUiItem> speedDialUiItems) {
+            if (!isAdded() || adapter == null) {
+              return;
+            }
+            loadedFavorites = toOrderedFavoriteItems(speedDialUiItems);
+            adapter.setTopSectionData(loadedFavorites, loadedEvents);
+          }
+
+          @Override
+          public void onFailure(Throwable t) {
+            LogUtil.e("ContactsFragment.loadTopSectionData", "Failed to load favorites", t);
+          }
+        },
+        DialerExecutorComponent.get(appContext).uiExecutor());
+
+    DialerExecutorComponent.get(appContext)
+        .backgroundExecutor()
+        .execute(
+            () -> {
+              List<UpcomingEventItem> events = queryUpcomingEvents(appContext);
+              ThreadUtil.postOnUiThread(
+                  () -> {
+                    if (isAdded() && adapter != null) {
+                      loadedEvents = events;
+                      adapter.setTopSectionData(loadedFavorites, loadedEvents);
+                    }
+                  });
+            });
+  }
+
+  private static List<FavoriteContactItem> toOrderedFavoriteItems(
+      ImmutableList<SpeedDialUiItem> speedDialUiItems) {
+    List<SpeedDialUiItem> starredItems = new ArrayList<>();
+    for (SpeedDialUiItem item : speedDialUiItems) {
+      if (item.isStarred()) {
+        starredItems.add(item);
+      }
+    }
+    // Match SpeedDialAdapter's exact pinned position ordering used in Calls view.
+    starredItems.sort(
+        (o1, o2) ->
+            Integer.compare(o1.pinnedPosition().orElse(-1), o2.pinnedPosition().orElse(-1)));
+
+    List<FavoriteContactItem> result = new ArrayList<>(starredItems.size());
+    Set<Long> seenContactIds = new HashSet<>();
+    for (SpeedDialUiItem item : starredItems) {
+      if (!seenContactIds.add(item.contactId())) {
+        continue;
+      }
+      Uri contactUri = Contacts.getLookupUri(item.contactId(), item.lookupKey());
+      Uri photoUri = TextUtils.isEmpty(item.photoUri()) ? null : Uri.parse(item.photoUri());
+      result.add(
+          new FavoriteContactItem(
+              item.contactId(), contactUri, item.name(), item.photoId(), photoUri));
+    }
+    return result;
+  }
+
+  private static List<UpcomingEventItem> queryUpcomingEvents(Context context) {
+    final class EventCandidate {
+      final long daysUntil;
+      final UpcomingEventItem item;
+
+      EventCandidate(long daysUntil, UpcomingEventItem item) {
+        this.daysUntil = daysUntil;
+        this.item = item;
+      }
+    }
+
+    List<EventCandidate> candidates = new ArrayList<>();
+    LocalDate today = LocalDate.now();
+    String[] projection =
+        new String[] {
+          Event.CONTACT_ID,
+          Data.DISPLAY_NAME_PRIMARY,
+          Data.LOOKUP_KEY,
+          Event.TYPE,
+          Event.START_DATE
+        };
+    String selection =
+        Data.MIMETYPE + "=? AND (" + Event.TYPE + "=? OR " + Event.TYPE + "=?)";
+    String[] selectionArgs =
+        new String[] {
+          Event.CONTENT_ITEM_TYPE,
+          Integer.toString(Event.TYPE_ANNIVERSARY),
+          Integer.toString(Event.TYPE_BIRTHDAY)
+        };
+
+    Set<String> seenKeys = new HashSet<>();
+    try (Cursor c =
+        context
+            .getContentResolver()
+            .query(Data.CONTENT_URI, projection, selection, selectionArgs, null)) {
+      if (c != null) {
+        while (c.moveToNext()) {
+          long contactId = c.getLong(0);
+          String name = c.getString(1);
+          String lookupKey = c.getString(2);
+          int eventType = c.getInt(3);
+          String startDate = c.getString(4);
+          if (TextUtils.isEmpty(name) || TextUtils.isEmpty(startDate)) {
+            continue;
+          }
+          long daysUntil = computeDaysUntil(today, startDate);
+          if (daysUntil < 0 || daysUntil > 30) {
+            continue;
+          }
+          String dedupeKey = contactId + "|" + eventType;
+          if (!seenKeys.add(dedupeKey)) {
+            continue;
+          }
+          String label = formatEventLabel(context, name, eventType, daysUntil);
+          Uri contactUri = Contacts.getLookupUri(contactId, lookupKey);
+          candidates.add(new EventCandidate(daysUntil, new UpcomingEventItem(contactId, contactUri, label)));
+        }
+      }
+    }
+
+    candidates.sort(Comparator.comparingLong(e -> e.daysUntil));
+    List<UpcomingEventItem> top = new ArrayList<>();
+    for (int i = 0; i < Math.min(2, candidates.size()); i++) {
+      top.add(candidates.get(i).item);
+    }
+    return top;
+  }
+
+  private static long computeDaysUntil(LocalDate today, String startDate) {
+    String normalized = startDate.startsWith("--") ? startDate.substring(2) : startDate;
+    String[] parts = normalized.split("-");
+    try {
+      int month;
+      int day;
+      if (startDate.startsWith("--") && parts.length >= 2) {
+        month = Integer.parseInt(parts[0]);
+        day = Integer.parseInt(parts[1]);
+      } else if (parts.length >= 3) {
+        month = Integer.parseInt(parts[1]);
+        day = Integer.parseInt(parts[2]);
+      } else {
+        return -1;
+      }
+      LocalDate target = LocalDate.of(today.getYear(), month, day);
+      if (target.isBefore(today)) {
+        target = target.plusYears(1);
+      }
+      return ChronoUnit.DAYS.between(today, target);
+    } catch (NumberFormatException | DateTimeException e) {
+      return -1;
+    }
+  }
+
+  private static String formatEventLabel(
+      Context context, String name, int eventType, long daysUntil) {
+    if (eventType == Event.TYPE_ANNIVERSARY) {
+      if (daysUntil == 0) {
+        return context.getString(R.string.contacts_event_anniversary_today, name);
+      } else if (daysUntil == 1) {
+        return context.getString(R.string.contacts_event_anniversary_tomorrow, name);
+      }
+      return context.getString(R.string.contacts_event_anniversary_in_days, name, daysUntil);
+    }
+    if (daysUntil == 0) {
+      return context.getString(R.string.contacts_event_birthday_today, name);
+    } else if (daysUntil == 1) {
+      return context.getString(R.string.contacts_event_birthday_tomorrow, name);
+    }
+    return context.getString(R.string.contacts_event_birthday_in_days, name, daysUntil);
   }
 
   /** Listener for contacts list scroll state. */
