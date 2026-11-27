@@ -377,6 +377,7 @@ public class ContactsFragment extends Fragment
               return;
             }
             loadedFavorites = toOrderedFavoriteItems(speedDialUiItems);
+            updateFastScrollerTopMargin(!loadedFavorites.isEmpty());
             adapter.setTopSectionData(loadedFavorites, loadedEvents);
           }
 
@@ -400,6 +401,20 @@ public class ContactsFragment extends Fragment
                     }
                   });
             });
+  }
+
+  private void updateFastScrollerTopMargin(boolean hasFavorites) {
+    if (fastScroller == null || getContext() == null) {
+      return;
+    }
+    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fastScroller.getLayoutParams();
+    int topMarginDp = hasFavorites ? 118 : 8;
+    int topMarginPx =
+        Math.round(topMarginDp * getContext().getResources().getDisplayMetrics().density);
+    if (lp != null && lp.topMargin != topMarginPx) {
+      lp.topMargin = topMarginPx;
+      fastScroller.setLayoutParams(lp);
+    }
   }
 
   private static List<FavoriteContactItem> toOrderedFavoriteItems(

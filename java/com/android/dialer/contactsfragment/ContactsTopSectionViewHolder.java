@@ -145,6 +145,15 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
     public FavHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
       View view =
           LayoutInflater.from(context).inflate(R.layout.contacts_favorite_item, parent, false);
+      int availableWidth =
+          parent.getMeasuredWidth() > 0
+              ? parent.getMeasuredWidth()
+              : context.getResources().getDisplayMetrics().widthPixels;
+      ViewGroup.LayoutParams lp = view.getLayoutParams();
+      if (lp != null && availableWidth > 0) {
+        lp.width = availableWidth / 4;
+        view.setLayoutParams(lp);
+      }
       return new FavHolder(view);
     }
 
