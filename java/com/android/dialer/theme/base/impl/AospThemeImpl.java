@@ -18,6 +18,7 @@
 package com.android.dialer.theme.base.impl;
 
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.view.ContextThemeWrapper;
@@ -38,7 +39,7 @@ import javax.inject.Singleton;
 public class AospThemeImpl implements Theme {
 
   private final Context appContext;
-  private int cachedNightMode = -1;
+  private Configuration cachedConfig;
   private int colorIcon = -1;
   private int colorIconSecondary = -1;
   private int colorPrimary = -1;
@@ -59,13 +60,20 @@ public class AospThemeImpl implements Theme {
     refreshThemeColorsIfNeeded();
   }
 
+  /** Clears cached theme attributes so the next lookup resolves against current resources. */
+  public synchronized void invalidate() {
+    cachedConfig = null;
+  }
+
   private synchronized void refreshThemeColorsIfNeeded() {
-    int currentNightMode =
-        appContext.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-    if (cachedNightMode == currentNightMode) {
+    Configuration currentConfig = appContext.getResources().getConfiguration();
+    if (cachedConfig != null
+        && (cachedConfig.diff(currentConfig)
+                & (ActivityInfo.CONFIG_UI_MODE | ActivityInfo.CONFIG_ASSETS_PATHS))
+            == 0) {
       return;
     }
-    cachedNightMode = currentNightMode;
+    cachedConfig = new Configuration(currentConfig);
     Context themedContext = getThemedContext(appContext);
     TypedArray array =
         themedContext

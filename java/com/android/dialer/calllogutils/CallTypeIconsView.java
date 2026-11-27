@@ -18,6 +18,7 @@
 package com.android.dialer.calllogutils;
 
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
@@ -56,7 +57,7 @@ public class CallTypeIconsView extends View {
 
   private static Resources resources;
   private static Resources largeResources;
-  private static int cachedNightMode = -1;
+  private static Configuration cachedConfig;
   private final List<Integer> callTypes = new ArrayList<>(3);
   private boolean showVideo;
   private boolean showHd;
@@ -65,6 +66,13 @@ public class CallTypeIconsView extends View {
   private boolean showRtt;
   private int width;
   private int height;
+
+  /** Clears cached call-type icon drawables on theme or palette configuration changes. */
+  public static void clearCache() {
+    cachedConfig = null;
+    resources = null;
+    largeResources = null;
+  }
 
   public CallTypeIconsView(Context context) {
     this(context, null);
@@ -76,10 +84,12 @@ public class CallTypeIconsView extends View {
         context.getTheme().obtainStyledAttributes(attrs, R.styleable.CallTypeIconsView, 0, 0);
     useLargeIcons = typedArray.getBoolean(R.styleable.CallTypeIconsView_useLargeIcons, false);
     typedArray.recycle();
-    int nightMode =
-        context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-    if (cachedNightMode != nightMode) {
-      cachedNightMode = nightMode;
+    Configuration currentConfig = context.getResources().getConfiguration();
+    if (cachedConfig == null
+        || (cachedConfig.diff(currentConfig)
+                & (ActivityInfo.CONFIG_UI_MODE | ActivityInfo.CONFIG_ASSETS_PATHS))
+            != 0) {
+      cachedConfig = new Configuration(currentConfig);
       resources = null;
       largeResources = null;
     }

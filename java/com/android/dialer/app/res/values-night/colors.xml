@@ -23,7 +23,6 @@
   <color name="dialer_home_background_color">#121215</color>
   <color name="dialer_calls_sheet_color">@android:color/system_neutral1_900</color>
   <color name="dialer_call_card_color">@android:color/system_neutral1_800</color>
-  <color name="dialer_contact_card_color">@android:color/system_neutral1_800</color>
   <color name="dialer_call_direction_badge_bg">@android:color/system_neutral1_700</color>
   <color name="dialer_call_direction_icon">@android:color/system_accent1_200</color>
   <color name="dialer_call_missed_icon">#F2B8B5</color>

@@ -15,7 +15,6 @@ import android.widget.QuickContactBadge;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.dialer.R;
@@ -27,7 +26,7 @@ import com.android.dialer.util.DialerUtils;
 import java.util.Collections;
 import java.util.List;
 
-/** Top section in Contacts showing the circular Favorites carousel and upcoming events. */
+/** Top section inside the Contacts sheet showing upcoming events, plus the Favorites carousel adapter. */
 final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
 
   static final class FavoriteContactItem {
@@ -59,30 +58,16 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
     }
   }
 
-  private final RecyclerView favoritesRecycler;
   private final ViewGroup eventsContainer;
-  private final FavoritesCarouselAdapter favoritesAdapter;
   private final OnContactSelectedListener listener;
 
   ContactsTopSectionViewHolder(View itemView, OnContactSelectedListener listener) {
     super(itemView);
     this.listener = listener;
-    favoritesRecycler = itemView.findViewById(R.id.contacts_favorites_recycler);
     eventsContainer = itemView.findViewById(R.id.contacts_events_container);
-    favoritesAdapter = new FavoritesCarouselAdapter(itemView.getContext(), listener);
-    favoritesRecycler.setLayoutManager(
-        new LinearLayoutManager(itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
-    favoritesRecycler.setAdapter(favoritesAdapter);
   }
 
-  void bind(List<FavoriteContactItem> favorites, List<UpcomingEventItem> events) {
-    if (favorites == null || favorites.isEmpty()) {
-      favoritesRecycler.setVisibility(View.GONE);
-    } else {
-      favoritesRecycler.setVisibility(View.VISIBLE);
-      favoritesAdapter.setItems(favorites);
-    }
-
+  void bind(List<UpcomingEventItem> events) {
     eventsContainer.removeAllViews();
     if (events == null || events.isEmpty()) {
       eventsContainer.setVisibility(View.GONE);
@@ -123,7 +108,7 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
     return Math.round(dp * context.getResources().getDisplayMetrics().density);
   }
 
-  private static final class FavoritesCarouselAdapter
+  static final class FavoritesCarouselAdapter
       extends RecyclerView.Adapter<FavoritesCarouselAdapter.FavHolder> {
 
     private final Context context;

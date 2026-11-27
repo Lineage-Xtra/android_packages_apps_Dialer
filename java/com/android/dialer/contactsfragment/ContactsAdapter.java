@@ -35,7 +35,6 @@ import com.android.dialer.common.LogUtil;
 import com.android.dialer.contactphoto.ContactPhotoManager;
 import com.android.dialer.contactsfragment.ContactsFragment.Header;
 import com.android.dialer.contactsfragment.ContactsFragment.OnContactSelectedListener;
-import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.FavoriteContactItem;
 import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.UpcomingEventItem;
 import com.android.dialer.lettertile.LetterTileDrawable;
 
@@ -68,7 +67,6 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   // Cursor with list of contacts
   private Cursor cursor;
 
-  private List<FavoriteContactItem> favorites = Collections.emptyList();
   private List<UpcomingEventItem> upcomingEvents = Collections.emptyList();
 
   ContactsAdapter(
@@ -78,9 +76,7 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     this.onContactSelectedListener = Assert.isNotNull(onContactSelectedListener);
   }
 
-  void setTopSectionData(
-      List<FavoriteContactItem> favorites, List<UpcomingEventItem> upcomingEvents) {
-    this.favorites = favorites != null ? favorites : Collections.emptyList();
+  void setUpcomingEvents(List<UpcomingEventItem> upcomingEvents) {
     this.upcomingEvents = upcomingEvents != null ? upcomingEvents : Collections.emptyList();
     notifyDataSetChanged();
   }
@@ -107,7 +103,7 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   }
 
   private boolean hasTopSection() {
-    return header != Header.NONE && (!favorites.isEmpty() || !upcomingEvents.isEmpty());
+    return header != Header.NONE && !upcomingEvents.isEmpty();
   }
 
   @Override
@@ -131,7 +127,7 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   @Override
   public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int position) {
     if (viewHolder instanceof ContactsTopSectionViewHolder) {
-      ((ContactsTopSectionViewHolder) viewHolder).bind(favorites, upcomingEvents);
+      ((ContactsTopSectionViewHolder) viewHolder).bind(upcomingEvents);
       return;
     }
 

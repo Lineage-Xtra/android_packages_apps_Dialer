@@ -45,7 +45,6 @@
   <color name="dialer_home_background_color">@android:color/system_neutral2_50</color>
   <color name="dialer_calls_sheet_color">@android:color/system_neutral1_0</color>
   <color name="dialer_call_card_color">@android:color/system_neutral1_50</color>
-  <color name="dialer_contact_card_color">@android:color/system_neutral1_0</color>
   <color name="dialer_call_direction_badge_bg">@android:color/system_accent1_100</color>
   <color name="dialer_call_direction_icon">@android:color/system_accent1_700</color>
   <color name="dialer_call_missed_icon">#B3261E</color>

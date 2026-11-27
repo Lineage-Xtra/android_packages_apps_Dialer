@@ -18,6 +18,8 @@
 package com.android.dialer.main.impl;
 
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -36,7 +38,11 @@ import com.android.dialer.util.TransactionSafeActivity;
 public class MainActivity extends TransactionSafeActivity
     implements MainActivityPeer.PeerSupplier {
 
+  private static int lastRecreatedForNightMode = -1;
+
   private MainActivityPeer activePeer;
+  private Configuration appliedConfig;
+  private int appliedNightMode;
 
   /**
    * {@link android.content.BroadcastReceiver} that shows a dialog to block a number and/or report
@@ -46,9 +52,16 @@ public class MainActivity extends TransactionSafeActivity
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
-    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    if (AppCompatDelegate.getDefaultNightMode() != AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM) {
+      AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    }
     setTheme(R.style.MainActivityTheme);
     super.onCreate(savedInstanceState);
+    appliedConfig = new Configuration(getResources().getConfiguration());
+    appliedNightMode = appliedConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+    if (lastRecreatedForNightMode == appliedNightMode) {
+      lastRecreatedForNightMode = -1;
+    }
     LogUtil.enterBlock("MainActivity.onCreate");
 
     activePeer = new OldMainActivityPeer(this);
@@ -66,8 +79,32 @@ public class MainActivity extends TransactionSafeActivity
   }
 
   @Override
+  public void onConfigurationChanged(@NonNull Configuration newConfig) {
+    super.onConfigurationChanged(newConfig);
+    if (appliedConfig != null
+        && (appliedConfig.diff(newConfig)
+                & (ActivityInfo.CONFIG_UI_MODE | ActivityInfo.CONFIG_ASSETS_PATHS))
+            != 0) {
+      lastRecreatedForNightMode = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+      recreate();
+    }
+  }
+
+  @Override
   protected void onResume() {
     super.onResume();
+
+    int appNightMode =
+        getApplicationContext().getResources().getConfiguration().uiMode
+            & Configuration.UI_MODE_NIGHT_MASK;
+    int currentNightMode =
+        getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+    int targetNightMode = appNightMode != appliedNightMode ? appNightMode : currentNightMode;
+    if (targetNightMode != appliedNightMode && lastRecreatedForNightMode != targetNightMode) {
+      lastRecreatedForNightMode = targetNightMode;
+      recreate();
+      return;
+    }
 
     if (!TelecomUtil.isDefaultDialer(this)) {
       startActivity(new Intent(this, DefaultDialerActivity.class));

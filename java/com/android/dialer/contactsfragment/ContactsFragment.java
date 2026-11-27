@@ -53,6 +53,7 @@ import com.android.dialer.common.LogUtil;
 import com.android.dialer.common.concurrent.DialerExecutorComponent;
 import com.android.dialer.common.concurrent.ThreadUtil;
 import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.FavoriteContactItem;
+import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.FavoritesCarouselAdapter;
 import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.UpcomingEventItem;
 import com.android.dialer.speeddial.loader.SpeedDialUiItem;
 import com.android.dialer.speeddial.loader.UiItemLoaderComponent;
@@ -120,6 +121,8 @@ public class ContactsFragment extends Fragment
 
   private FastScroller fastScroller;
   private TextView anchoredHeader;
+  private RecyclerView favoritesRecycler;
+  private FavoritesCarouselAdapter favoritesAdapter;
   private RecyclerView recyclerView;
   private LinearLayoutManager manager;
   private ContactsAdapter adapter;
@@ -130,8 +133,6 @@ public class ContactsFragment extends Fragment
 
   private boolean hasPhoneNumbers;
   private String query;
-  private List<FavoriteContactItem> loadedFavorites = new ArrayList<>();
-  private List<UpcomingEventItem> loadedEvents = new ArrayList<>();
 
   /**
    * Used to get a configured instance of ContactsFragment.
@@ -195,10 +196,17 @@ public class ContactsFragment extends Fragment
     View view = inflater.inflate(R.layout.fragment_contacts, container, false);
     fastScroller = view.findViewById(R.id.fast_scroller);
     anchoredHeader = view.findViewById(R.id.header);
+    OnContactSelectedListener contactSelectedListener =
+        FragmentUtils.getParent(this, OnContactSelectedListener.class);
+    favoritesRecycler = view.findViewById(R.id.contacts_favorites_recycler);
+    if (favoritesRecycler != null && header != Header.NONE) {
+      favoritesAdapter = new FavoritesCarouselAdapter(getContext(), contactSelectedListener);
+      favoritesRecycler.setLayoutManager(
+          new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
+      favoritesRecycler.setAdapter(favoritesAdapter);
+    }
     recyclerView = view.findViewById(R.id.recycler_view);
-    adapter =
-        new ContactsAdapter(
-            getContext(), header, FragmentUtils.getParent(this, OnContactSelectedListener.class));
+    adapter = new ContactsAdapter(getContext(), header, contactSelectedListener);
     recyclerView.setAdapter(adapter);
     manager =
         new LinearLayoutManager(getContext()) {
@@ -238,6 +246,9 @@ public class ContactsFragment extends Fragment
       emptyContentView.setActionLabel(R.string.permission_single_turn_on);
       emptyContentView.setVisibility(View.VISIBLE);
       recyclerView.setVisibility(View.GONE);
+      if (favoritesRecycler != null) {
+        favoritesRecycler.setVisibility(View.GONE);
+      }
       if (addContactFab != null) {
         addContactFab.setVisibility(View.GONE);
       }
@@ -373,12 +384,16 @@ public class ContactsFragment extends Fragment
         new FutureCallback<ImmutableList<SpeedDialUiItem>>() {
           @Override
           public void onSuccess(ImmutableList<SpeedDialUiItem> speedDialUiItems) {
-            if (!isAdded() || adapter == null) {
+            if (!isAdded() || favoritesRecycler == null || favoritesAdapter == null) {
               return;
             }
-            loadedFavorites = toOrderedFavoriteItems(speedDialUiItems);
-            updateFastScrollerTopMargin(!loadedFavorites.isEmpty());
-            adapter.setTopSectionData(loadedFavorites, loadedEvents);
+            List<FavoriteContactItem> favorites = toOrderedFavoriteItems(speedDialUiItems);
+            if (favorites.isEmpty()) {
+              favoritesRecycler.setVisibility(View.GONE);
+            } else {
+              favoritesRecycler.setVisibility(View.VISIBLE);
+              favoritesAdapter.setItems(favorites);
+            }
           }
 
           @Override
@@ -396,25 +411,10 @@ public class ContactsFragment extends Fragment
               ThreadUtil.postOnUiThread(
                   () -> {
                     if (isAdded() && adapter != null) {
-                      loadedEvents = events;
-                      adapter.setTopSectionData(loadedFavorites, loadedEvents);
+                      adapter.setUpcomingEvents(events);
                     }
                   });
             });
-  }
-
-  private void updateFastScrollerTopMargin(boolean hasFavorites) {
-    if (fastScroller == null || getContext() == null) {
-      return;
-    }
-    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fastScroller.getLayoutParams();
-    int topMarginDp = hasFavorites ? 118 : 8;
-    int topMarginPx =
-        Math.round(topMarginDp * getContext().getResources().getDisplayMetrics().density);
-    if (lp != null && lp.topMargin != topMarginPx) {
-      lp.topMargin = topMarginPx;
-      fastScroller.setLayoutParams(lp);
-    }
   }
 
   private static List<FavoriteContactItem> toOrderedFavoriteItems(
