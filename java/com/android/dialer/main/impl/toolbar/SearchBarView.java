@@ -136,6 +136,9 @@ final class SearchBarView extends FrameLayout {
 
     int duration = animate ? ANIMATION_DURATION : 0;
     searchBoxExpanded.setVisibility(VISIBLE);
+    if (requestFocus) {
+      searchBox.requestFocus();
+    }
     AnimUtils.crossFadeViews(searchBoxExpanded, searchBoxCollapsed, duration);
     ValueAnimator animator = ValueAnimator.ofFloat(EXPAND_MARGIN_FRACTION_START, EXPAND_MARGIN_FRACTION_START);
     animator.addUpdateListener(animation -> setMargins((Float) animation.getAnimatedValue()));
@@ -145,7 +148,6 @@ final class SearchBarView extends FrameLayout {
           @Override
           public void onAnimationStart(Animator animation) {
             super.onAnimationStart(animation);
-            DialerUtils.showInputMethod(searchBox);
             isExpanded = true;
           }
 
@@ -190,6 +192,7 @@ final class SearchBarView extends FrameLayout {
             super.onAnimationEnd(animation);
             setSearchScope(SearchScope.NONE, true);
             searchBox.setText("");
+            searchBox.clearFocus();
             searchBoxExpanded.setVisibility(INVISIBLE);
             setBackgroundResource(R.drawable.search_bar_background_rounded_corners);
           }
@@ -236,7 +239,8 @@ final class SearchBarView extends FrameLayout {
   }
 
   public void showKeyboard() {
-    UiUtil.forceOpenKeyboardFrom(getContext(), searchBox);
+    searchBox.requestFocus();
+    searchBox.post(() -> UiUtil.showKeyboardFrom(getContext(), searchBox));
   }
 
   public void setHint(@StringRes int hint) {

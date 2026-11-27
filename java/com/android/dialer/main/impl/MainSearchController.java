@@ -28,11 +28,14 @@ import android.view.animation.Animation;
 import android.view.animation.Animation.AnimationListener;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.AttrRes;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 
@@ -109,6 +112,7 @@ public class MainSearchController implements SearchBarListener {
   private NewSearchFragment searchFragment;
 
   private final ActivityResultLauncher<Intent> mVoiceSearchLauncher;
+  private final OnBackPressedCallback backPressedCallback;
 
   public MainSearchController(
       TransactionSafeActivity activity,
@@ -131,6 +135,17 @@ public class MainSearchController implements SearchBarListener {
             new ActivityResultContracts.StartActivityForResult(), result -> {
               onVoiceResults(result.getResultCode(), result.getData());
             });
+    backPressedCallback =
+        new OnBackPressedCallback(isSearchVisible() || isDialpadVisible()) {
+          @Override
+          public void handleOnBackPressed() {
+            if (!MainSearchController.this.onBackPressed()) {
+              setEnabled(false);
+              activity.getOnBackPressedDispatcher().onBackPressed();
+            }
+          }
+        };
+    activity.getOnBackPressedDispatcher().addCallback(activity, backPressedCallback);
   }
 
   /** Should be called if we're showing the dialpad because of a new ACTION_DIAL intent. */
@@ -277,30 +292,10 @@ public class MainSearchController implements SearchBarListener {
 
   /**
    * @see SearchFragmentListener#onSearchListTouch()
-   *     <p>There are 4 scenarios we support to provide a nice UX experience:
-   *     <ol>
-   *       <li>When the dialpad is visible with an empty query, close the search UI.
-   *       <li>When the dialpad is visible with a non-empty query, hide the dialpad.
-   *       <li>When the regular search UI is visible with an empty query, close the search UI.
-   *       <li>When the regular search UI is visible with a non-empty query, hide the keyboard.
-   *     </ol>
+   *     <p>Kept as a no-op so tapping blank space while Search or Dialpad is open keeps the current
+   *     screen active until the user explicitly navigates back.
    */
-  public void onSearchListTouch() {
-    LogUtil.enterBlock("MainSearchController.onSearchListTouched");
-    if (isDialpadVisible()) {
-      if (TextUtils.isEmpty(dialpadFragment.getQuery())) {
-        closeSearch(true);
-      } else {
-        hideDialpad(/* animate=*/ true);
-      }
-    } else if (isSearchVisible()) {
-      if (TextUtils.isEmpty(toolbar.getQuery())) {
-        closeSearch(true);
-      } else {
-        closeKeyboard();
-      }
-    }
-  }
+  public void onSearchListTouch() {}
 
   /**
    * Should be called when the user presses the back button.
@@ -308,7 +303,11 @@ public class MainSearchController implements SearchBarListener {
    * @return true if #onBackPressed() handled to action.
    */
   public boolean onBackPressed() {
-    if (isDialpadVisible() && !TextUtils.isEmpty(dialpadFragment.getQuery())) {
+    if (isKeyboardVisible()) {
+      LogUtil.i("MainSearchController.onBackPressed", "Keyboard is visible");
+      closeKeyboard();
+      return true;
+    } else if (isDialpadVisible() && !TextUtils.isEmpty(dialpadFragment.getQuery())) {
       LogUtil.i("MainSearchController.onBackPressed", "Dialpad visible with query");
       hideDialpad(/* animate=*/ true);
       return true;
@@ -390,6 +389,12 @@ public class MainSearchController implements SearchBarListener {
     if (searchFragment != null && searchFragment.isAdded()) {
       toolbar.hideKeyboard();
     }
+  }
+
+  private boolean isKeyboardVisible() {
+    WindowInsetsCompat insets =
+        ViewCompat.getRootWindowInsets(activity.getWindow().getDecorView());
+    return insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
   }
 
   /**
@@ -575,12 +580,14 @@ public class MainSearchController implements SearchBarListener {
   }
 
   private void notifyListenersOnSearchOpen() {
+    backPressedCallback.setEnabled(true);
     for (OnSearchShowListener listener : onSearchShowListenerList) {
       listener.onSearchOpen();
     }
   }
 
   private void notifyListenersOnSearchClose() {
+    backPressedCallback.setEnabled(false);
     for (OnSearchShowListener listener : onSearchShowListenerList) {
       listener.onSearchClose();
     }
