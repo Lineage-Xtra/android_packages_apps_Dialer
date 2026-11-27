@@ -18,6 +18,7 @@
 package com.android.dialer.calllogutils;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -55,6 +56,7 @@ public class CallTypeIconsView extends View {
 
   private static Resources resources;
   private static Resources largeResources;
+  private static int cachedNightMode = -1;
   private final List<Integer> callTypes = new ArrayList<>(3);
   private boolean showVideo;
   private boolean showHd;
@@ -74,6 +76,13 @@ public class CallTypeIconsView extends View {
         context.getTheme().obtainStyledAttributes(attrs, R.styleable.CallTypeIconsView, 0, 0);
     useLargeIcons = typedArray.getBoolean(R.styleable.CallTypeIconsView_useLargeIcons, false);
     typedArray.recycle();
+    int nightMode =
+        context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+    if (cachedNightMode != nightMode) {
+      cachedNightMode = nightMode;
+      resources = null;
+      largeResources = null;
+    }
     if (resources == null) {
       resources = new Resources(context, false);
     }

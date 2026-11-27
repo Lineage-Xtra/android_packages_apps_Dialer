@@ -24,4 +24,18 @@
     <item name="android:windowLightStatusBar">false</item>
   </style>
 
+  <style name="MainActivityTheme" parent="MainActivityThemeBase">
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:navigationBarColor">@color/dialer_calls_sheet_color</item>
+    <item name="android:navigationBarDividerColor">@null</item>
+  </style>
+
+  <style name="MainActivityThemeBase" parent="Dialer.ThemeBase.NoActionBar">
+    <item name="actionModeStyle">@style/MainActionModeStyle</item>
+    <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
+    <item name="dialpad_style">@style/Dialpad.Themed</item>
+    <item name="android:colorPrimaryDark">@color/dialer_theme_color_dark</item>
+    <item name="colorPrimaryDark">@color/dialer_theme_color_dark</item>
+  </style>
+
 </resources>

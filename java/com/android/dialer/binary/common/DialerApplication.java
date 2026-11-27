@@ -17,9 +17,12 @@
 package com.android.dialer.binary.common;
 
 import android.app.Application;
+import android.app.UiModeManager;
+import android.os.Build;
 import android.os.Trace;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
 
 import com.android.dialer.inject.HasRootComponent;
 import com.android.dialer.notification.NotificationChannelManager;
@@ -33,6 +36,13 @@ public abstract class DialerApplication extends Application implements HasRootCo
   public void onCreate() {
     Trace.beginSection("DialerApplication.onCreate");
     super.onCreate();
+    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      UiModeManager uiModeManager = getSystemService(UiModeManager.class);
+      if (uiModeManager != null) {
+        uiModeManager.setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO);
+      }
+    }
     NotificationChannelManager.initChannels(this);
     Trace.endSection();
   }

@@ -18,6 +18,7 @@
 package com.android.dialer.theme.base.impl;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -36,6 +37,8 @@ import javax.inject.Singleton;
 @Singleton
 public class AospThemeImpl implements Theme {
 
+  private final Context appContext;
+  private int cachedNightMode = -1;
   private int colorIcon = -1;
   private int colorIconSecondary = -1;
   private int colorPrimary = -1;
@@ -52,11 +55,20 @@ public class AospThemeImpl implements Theme {
   private int colorCallNotificationBackground = -1;
 
   public AospThemeImpl(Context context) {
+    appContext = context.getApplicationContext();
+    refreshThemeColorsIfNeeded();
+  }
 
-    context = context.getApplicationContext();
-    context.setTheme(getApplicationThemeRes());
+  private synchronized void refreshThemeColorsIfNeeded() {
+    int currentNightMode =
+        appContext.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+    if (cachedNightMode == currentNightMode) {
+      return;
+    }
+    cachedNightMode = currentNightMode;
+    Context themedContext = getThemedContext(appContext);
     TypedArray array =
-        context
+        themedContext
             .getTheme()
             .obtainStyledAttributes(
                 getApplicationThemeRes(),
@@ -128,60 +140,70 @@ public class AospThemeImpl implements Theme {
 
   @Override
   public @ColorInt int getColorIcon() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorIcon != -1);
     return colorIcon;
   }
 
   @Override
   public @ColorInt int getColorIconSecondary() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorIconSecondary != -1);
     return colorIconSecondary;
   }
 
   @Override
   public @ColorInt int getColorPrimary() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorPrimary != -1);
     return colorPrimary;
   }
 
   @Override
   public int getColorPrimaryDark() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorPrimaryDark != -1);
     return colorPrimaryDark;
   }
 
   @Override
   public @ColorInt int getColorAccent() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorAccent != -1);
     return colorAccent;
   }
 
   @Override
   public @ColorInt int getTextColorSecondary() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(textColorSecondary != -1);
     return textColorSecondary;
   }
 
   @Override
   public @ColorInt int getTextColorPrimary() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(textColorPrimary != -1);
     return textColorPrimary;
   }
 
   @Override
   public @ColorInt int getColorTextOnUnthemedDarkBackground() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorTextOnUnthemedDarkBackground != -1);
     return colorTextOnUnthemedDarkBackground;
   }
 
   @Override
   public @ColorInt int getColorIconOnUnthemedDarkBackground() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorIconOnUnthemedDarkBackground != -1);
     return colorIconOnUnthemedDarkBackground;
   }
 
   @Override
   public @ColorInt int getColorCallNotificationBackground() {
+    refreshThemeColorsIfNeeded();
     Assert.checkArgument(colorCallNotificationBackground != -1);
     return colorCallNotificationBackground;
   }
