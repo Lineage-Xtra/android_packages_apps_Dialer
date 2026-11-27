@@ -35,7 +35,6 @@ import com.android.dialer.widget.BidiTextView;
 final class ContactViewHolder extends RecyclerView.ViewHolder implements OnClickListener {
 
   private final TextView header;
-  private final View clickTarget;
   private final BidiTextView name;
   private final QuickContactBadge photo;
   private final OnContactSelectedListener onContactSelectedListener;
@@ -47,24 +46,19 @@ final class ContactViewHolder extends RecyclerView.ViewHolder implements OnClick
   ContactViewHolder(View itemView, OnContactSelectedListener onContactSelectedListener) {
     super(itemView);
     this.onContactSelectedListener = Assert.isNotNull(onContactSelectedListener);
-    clickTarget = itemView.findViewById(R.id.click_target);
-    clickTarget.setOnClickListener(this);
+    itemView.findViewById(R.id.click_target).setOnClickListener(this);
     header = itemView.findViewById(R.id.header);
     name = itemView.findViewById(R.id.contact_name);
     photo = itemView.findViewById(R.id.photo);
   }
 
-  /**
-   * Binds the ViewHolder with relevant data and grouped segmented card corners.
-   */
+  /** Binds the ViewHolder with relevant data. */
   public void bind(
       String headerText,
       String displayName,
       Uri contactUri,
       long contactId,
-      boolean showHeader,
-      boolean isFirstInSection,
-      boolean isLastInSection) {
+      boolean showHeader) {
     Assert.checkArgument(!TextUtils.isEmpty(displayName));
     this.contactUri = contactUri;
     this.contactId = contactId;
@@ -73,16 +67,6 @@ final class ContactViewHolder extends RecyclerView.ViewHolder implements OnClick
     name.setText(displayName);
     header.setText(headerText);
     header.setVisibility(showHeader ? View.VISIBLE : View.GONE);
-
-    if (isFirstInSection && isLastInSection) {
-      clickTarget.setBackgroundResource(R.drawable.contact_card_single_bg);
-    } else if (isFirstInSection) {
-      clickTarget.setBackgroundResource(R.drawable.contact_card_top_bg);
-    } else if (isLastInSection) {
-      clickTarget.setBackgroundResource(R.drawable.contact_card_bottom_bg);
-    } else {
-      clickTarget.setBackgroundResource(R.drawable.contact_card_middle_bg);
-    }
   }
 
   public QuickContactBadge getPhoto() {

@@ -7,7 +7,7 @@
     android:color="?android:attr/colorControlHighlight">
   <item>
     <shape android:shape="rectangle">
-      <solid android:color="@color/dialer_call_card_color"/>
+      <solid android:color="@color/dialer_contact_card_color"/>
       <corners android:radius="20dp"/>
     </shape>
   </item>

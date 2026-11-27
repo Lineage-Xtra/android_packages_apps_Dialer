@@ -159,17 +159,9 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     int firstContactPos = hasTopSection() ? 1 : 0;
     boolean isFirstInSection =
         position == firstContactPos || !sectionHeader.equals(getHeaderString(position - 1));
-    boolean isLastInSection =
-        position == getItemCount() - 1 || !sectionHeader.equals(getHeaderString(position + 1));
 
     contactViewHolder.bind(
-        sectionHeader,
-        name,
-        contactUri,
-        getContactId(cursor),
-        isFirstInSection,
-        isFirstInSection,
-        isLastInSection);
+        sectionHeader, name, contactUri, getContactId(cursor), isFirstInSection);
   }
 
   @Override
