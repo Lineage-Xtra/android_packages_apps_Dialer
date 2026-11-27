@@ -631,6 +631,11 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
     public void requestingPermission() {
       searchController.requestingPermission();
     }
+
+    @Override
+    public void onSearchCommandSelected(int scope) {
+      searchController.onSearchCommandSelected(scope);
+    }
   }
 
   /** @see DialpadFragment.HostInterface */

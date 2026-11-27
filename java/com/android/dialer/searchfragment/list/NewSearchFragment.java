@@ -19,8 +19,12 @@ package com.android.dialer.searchfragment.list;
 
 import static android.Manifest.permission.ACCESS_FINE_LOCATION;
 
+import android.content.Intent;
 import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.CallLog.Calls;
+import android.provider.ContactsContract.CommonDataKinds.Email;
 import android.telephony.PhoneNumberUtils;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -31,6 +35,7 @@ import android.view.ViewGroup;
 import android.view.animation.Interpolator;
 import android.widget.FrameLayout;
 import android.widget.FrameLayout.LayoutParams;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -45,16 +50,24 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.contacts.common.extensions.PhoneDirectoryExtenderAccessor;
 import com.android.dialer.R;
 import com.android.dialer.animation.AnimUtils;
+import com.android.dialer.app.calllog.CallLogActivity;
+import com.android.dialer.calldetails.CallDetailsEntries;
+import com.android.dialer.calldetails.CallDetailsEntries.CallDetailsEntry;
+import com.android.dialer.calldetails.OldCallDetailsActivity;
 import com.android.dialer.callintent.CallInitiationType;
 import com.android.dialer.callintent.CallIntentBuilder;
 import com.android.dialer.callintent.CallSpecificAppData;
 import com.android.dialer.common.Assert;
 import com.android.dialer.common.FragmentUtils;
 import com.android.dialer.common.LogUtil;
+import com.android.dialer.common.concurrent.DialerExecutorComponent;
 import com.android.dialer.common.concurrent.ThreadUtil;
+import com.android.dialer.dialercontact.DialerContact;
+import com.android.dialer.lettertile.LetterTileDrawable;
 import com.android.dialer.precall.PreCall;
 import com.android.dialer.searchfragment.common.RowClickListener;
 import com.android.dialer.searchfragment.common.SearchCursor;
+import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.searchfragment.cp2.SearchContactsCursorLoader;
 import com.android.dialer.searchfragment.directories.DirectoriesCursorLoader;
 import com.android.dialer.searchfragment.directories.DirectoriesCursorLoader.Directory;
@@ -62,6 +75,8 @@ import com.android.dialer.searchfragment.directories.DirectoryContactsCursorLoad
 import com.android.dialer.searchfragment.list.SearchActionViewHolder.Action;
 import com.android.dialer.searchfragment.nearbyplaces.NearbyPlacesCursorLoader;
 import com.android.dialer.util.CallUtil;
+import com.android.dialer.util.DialerUtils;
+import com.android.dialer.util.IntentUtil;
 import com.android.dialer.util.PermissionsUtil;
 import com.android.dialer.util.ViewUtil;
 import com.android.dialer.widget.EmptyContentView;
@@ -71,6 +86,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /** Fragment used for searching contacts. */
 public final class NewSearchFragment extends Fragment
@@ -104,6 +120,7 @@ public final class NewSearchFragment extends Fragment
   // for actions to add contact or send sms.
   private String rawNumber;
   private CallInitiationType.Type callInitiationType = CallInitiationType.Type.UNKNOWN_INITIATION;
+  private @SearchScope int searchScope = SearchScope.NONE;
 
   // Information about all local & remote directories (including ID, display name, etc, but not
   // the contacts in them).
@@ -207,7 +224,8 @@ public final class NewSearchFragment extends Fragment
   public Loader<Cursor> onCreateLoader(int id, Bundle bundle) {
     LogUtil.i("NewSearchFragment.onCreateLoader", "loading cursor: " + id);
     if (id == CONTACTS_LOADER_ID) {
-      return new SearchContactsCursorLoader(getContext(), query, isRegularSearch());
+      return new SearchContactsCursorLoader(
+          getContext(), query, isRegularSearch(), searchScope == SearchScope.BIRTHDAYS);
     } else if (id == NEARBY_PLACES_LOADER_ID) {
       // Directories represent contact data sources on the device, but since nearby places aren't
       // stored on the device, they don't have a directory ID. We pass the list of all existing IDs
@@ -281,6 +299,17 @@ public final class NewSearchFragment extends Fragment
       loadCp2ContactsCursor();
       loadNearbyPlacesCursor();
       loadDirectoryContactsCursors();
+    }
+  }
+
+  public void setSearchScope(@SearchScope int scope) {
+    this.searchScope = scope;
+    if (adapter != null) {
+      adapter.setSearchScope(scope);
+      adapter.setSearchActions(getActions());
+      if (isAdded()) {
+        LoaderManager.getInstance(this).restartLoader(CONTACTS_LOADER_ID, null, this);
+      }
     }
   }
 
@@ -448,6 +477,41 @@ public final class NewSearchFragment extends Fragment
    * the list of supported actions, see {@link SearchActionViewHolder.Action}.
    */
   private List<Integer> getActions() {
+    if (isRegularSearch() && searchScope == SearchScope.NONE) {
+      if (TextUtils.isEmpty(query)) {
+        return Arrays.asList(
+            Action.CMD_START_CALL,
+            Action.CMD_SEND_MESSAGE,
+            Action.CMD_SEND_EMAIL,
+            Action.CMD_EDIT_CONTACT,
+            Action.CMD_BIRTHDAYS_THIS_MONTH);
+      }
+      String lower = query.toLowerCase(Locale.getDefault()).trim();
+      if (lower.length() >= 2) {
+        List<Integer> commandMatches = new ArrayList<>();
+        if ("call".startsWith(lower) || "start call".startsWith(lower)) {
+          commandMatches.add(Action.CMD_START_CALL);
+        }
+        if ("msg".startsWith(lower)
+            || "message".startsWith(lower)
+            || "send message".startsWith(lower)) {
+          commandMatches.add(Action.CMD_SEND_MESSAGE);
+        }
+        if ("email".startsWith(lower) || "send email".startsWith(lower)) {
+          commandMatches.add(Action.CMD_SEND_EMAIL);
+        }
+        if ("edit".startsWith(lower) || "edit contact".startsWith(lower)) {
+          commandMatches.add(Action.CMD_EDIT_CONTACT);
+        }
+        if ("birthdays".startsWith(lower) || "birthdays this month".startsWith(lower)) {
+          commandMatches.add(Action.CMD_BIRTHDAYS_THIS_MONTH);
+        }
+        if (!commandMatches.isEmpty() && !PhoneNumberUtils.isGlobalPhoneNumber(query)) {
+          return commandMatches;
+        }
+      }
+    }
+
     boolean isDialableNumber = PhoneNumberUtils.isGlobalPhoneNumber(query);
     boolean nonDialableQueryInRegularSearch = isRegularSearch() && !isDialableNumber;
     if (TextUtils.isEmpty(query) || query.length() == 1 || nonDialableQueryInRegularSearch) {
@@ -498,6 +562,202 @@ public final class NewSearchFragment extends Fragment
     placeCall(phoneNumber, ranking, true);
   }
 
+  @Override
+  public void sendSms(String phoneNumber) {
+    if (!TextUtils.isEmpty(phoneNumber) && getContext() != null) {
+      DialerUtils.startActivityWithErrorToast(getContext(), IntentUtil.getSendSmsIntent(phoneNumber));
+    }
+  }
+
+  @Override
+  public void openCallHistory(
+      long contactId,
+      Uri contactUri,
+      String name,
+      String number,
+      String label,
+      long photoId,
+      String photoUri) {
+    if (getContext() == null) {
+      return;
+    }
+    final android.content.Context appContext = getContext().getApplicationContext();
+    DialerExecutorComponent.get(appContext)
+        .backgroundExecutor()
+        .execute(
+            () -> {
+              CallDetailsEntries.Builder entries = CallDetailsEntries.newBuilder();
+              if (!TextUtils.isEmpty(number) && PermissionsUtil.hasCallLogReadPermissions(appContext)) {
+                String[] projection =
+                    new String[] {
+                      Calls._ID,
+                      Calls.NUMBER,
+                      Calls.TYPE,
+                      Calls.DATE,
+                      Calls.DURATION,
+                      Calls.FEATURES,
+                      Calls.DATA_USAGE
+                    };
+                try (Cursor c =
+                    appContext
+                        .getContentResolver()
+                        .query(
+                            Calls.CONTENT_URI,
+                            projection,
+                            null,
+                            null,
+                            Calls.DEFAULT_SORT_ORDER + " LIMIT 500")) {
+                  if (c != null) {
+                    while (c.moveToNext()) {
+                      String callNum = c.getString(1);
+                      if (PhoneNumberUtils.compare(callNum, number)) {
+                        entries.addEntries(
+                            CallDetailsEntry.newBuilder()
+                                .setCallId(c.getLong(0))
+                                .setCallType(c.getInt(2))
+                                .setDate(c.getLong(3))
+                                .setDuration(c.getLong(4))
+                                .setFeatures(c.getInt(5))
+                                .setDataUsage(c.getLong(6))
+                                .setCallMappingId(String.valueOf(c.getLong(3)))
+                                .build());
+                      }
+                    }
+                  }
+                }
+              }
+              CallDetailsEntries built = entries.build();
+              ThreadUtil.postOnUiThread(
+                  () -> {
+                    if (!isAdded() || getContext() == null) {
+                      return;
+                    }
+                    if (built.getEntriesCount() > 0) {
+                      DialerContact.Builder contact =
+                          DialerContact.newBuilder()
+                              .setPhotoId(photoId)
+                              .setContactType(LetterTileDrawable.TYPE_DEFAULT)
+                              .setNameOrNumber(TextUtils.isEmpty(name) ? number : name);
+                      if (photoUri != null) {
+                        contact.setPhotoUri(photoUri);
+                      }
+                      if (contactUri != null) {
+                        contact.setContactUri(contactUri.toString());
+                      }
+                      if (!TextUtils.isEmpty(number)) {
+                        contact.setNumber(number);
+                        contact.setDisplayNumber(number);
+                      }
+                      if (!TextUtils.isEmpty(label)) {
+                        contact.setNumberLabel(label);
+                      }
+                      startActivity(
+                          OldCallDetailsActivity.newInstance(
+                              getContext(), built, contact.build(), false, false));
+                    } else {
+                      startActivity(new Intent(getContext(), CallLogActivity.class));
+                    }
+                  });
+            });
+  }
+
+  @Override
+  public void onScopedContactClicked(
+      @SearchScope int scope,
+      long contactId,
+      Uri contactUri,
+      String name,
+      String number,
+      int ranking) {
+    if (getContext() == null) {
+      return;
+    }
+    switch (scope) {
+      case SearchScope.CALL:
+        if (!TextUtils.isEmpty(number)) {
+          placeVoiceCall(number, ranking);
+        }
+        break;
+      case SearchScope.MESSAGE:
+        sendSms(number);
+        break;
+      case SearchScope.EDIT:
+        if (contactUri != null) {
+          DialerUtils.startActivityWithErrorToast(
+              getContext(), new Intent(Intent.ACTION_EDIT, contactUri));
+        }
+        break;
+      case SearchScope.EMAIL:
+        openEmailForContact(contactId);
+        break;
+      case SearchScope.BIRTHDAYS:
+        if (!TextUtils.isEmpty(number)) {
+          placeVoiceCall(number, ranking);
+        } else if (contactUri != null) {
+          DialerUtils.startActivityWithErrorToast(
+              getContext(), new Intent(Intent.ACTION_VIEW, contactUri));
+        }
+        break;
+      default:
+        if (!TextUtils.isEmpty(number)) {
+          placeVoiceCall(number, ranking);
+        }
+        break;
+    }
+  }
+
+  private void openEmailForContact(long contactId) {
+    if (getContext() == null) {
+      return;
+    }
+    final android.content.Context appContext = getContext().getApplicationContext();
+    DialerExecutorComponent.get(appContext)
+        .backgroundExecutor()
+        .execute(
+            () -> {
+              String emailAddress = null;
+              if (PermissionsUtil.hasContactsReadPermissions(appContext)) {
+                try (Cursor c =
+                    appContext
+                        .getContentResolver()
+                        .query(
+                            Email.CONTENT_URI,
+                            new String[] {Email.ADDRESS},
+                            Email.CONTACT_ID + "=?",
+                            new String[] {Long.toString(contactId)},
+                            Email.IS_PRIMARY + " DESC")) {
+                  if (c != null && c.moveToFirst()) {
+                    emailAddress = c.getString(0);
+                  }
+                }
+              }
+              final String resolvedEmail = emailAddress;
+              ThreadUtil.postOnUiThread(
+                  () -> {
+                    if (!isAdded() || getContext() == null) {
+                      return;
+                    }
+                    if (!TextUtils.isEmpty(resolvedEmail)) {
+                      DialerUtils.startActivityWithErrorToast(
+                          getContext(),
+                          new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + resolvedEmail)));
+                    } else {
+                      Toast.makeText(
+                              getContext(), R.string.search_no_email_for_contact, Toast.LENGTH_SHORT)
+                          .show();
+                    }
+                  });
+            });
+  }
+
+  @Override
+  public void onCommandSelected(@SearchScope int scope) {
+    SearchFragmentListener parent = FragmentUtils.getParent(this, SearchFragmentListener.class);
+    if (parent != null) {
+      parent.onSearchCommandSelected(scope);
+    }
+  }
+
   private void placeCall(String phoneNumber, int position, boolean isVideoCall) {
     CallSpecificAppData callSpecificAppData =
         CallSpecificAppData.newBuilder()
@@ -523,5 +783,8 @@ public final class NewSearchFragment extends Fragment
 
     /** Called when a permission is about to be requested. */
     void requestingPermission();
+
+    /** Called when a search command shortcut activates a search scope. */
+    default void onSearchCommandSelected(@SearchScope int scope) {}
   }
 }

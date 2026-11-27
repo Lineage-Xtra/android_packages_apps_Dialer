@@ -60,7 +60,7 @@
             android:layout_centerVertical="true"
             android:layout_toEndOf="@+id/search_magnifying_glass"
             android:layout_toStartOf="@+id/voice_search_button"
-            android:text="@string/dialer_hint_find_contact"
+            android:text="@string/dialer_hint_search_contacts_and_calls"
             android:textSize="16sp"
             style="@style/Dialer.TextAppearance.Secondary"/>
 

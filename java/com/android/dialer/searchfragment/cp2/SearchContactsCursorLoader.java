@@ -22,9 +22,12 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.database.MergeCursor;
 import android.net.Uri;
+import android.provider.ContactsContract.CommonDataKinds.Event;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.provider.ContactsContract.Data;
 import android.provider.ContactsContract.Directory;
 import android.text.TextUtils;
+import android.util.ArrayMap;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -40,15 +43,27 @@ import com.android.dialer.searchfragment.common.SearchCursor;
 import com.android.dialer.smartdial.SmartDialCursorLoader;
 import com.android.dialer.util.PermissionsUtil;
 
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
 /** Cursor Loader for CP2 contacts. */
 public final class SearchContactsCursorLoader extends CursorLoader {
 
   private final String query;
   private final boolean isRegularSearch;
+  private final boolean birthdaysOnly;
 
   /** @param query Contacts cursor will be filtered based on this query. */
   public SearchContactsCursorLoader(
-          Context context, @Nullable String query, boolean isRegularSearch) {
+      Context context, @Nullable String query, boolean isRegularSearch) {
+    this(context, query, isRegularSearch, false);
+  }
+
+  public SearchContactsCursorLoader(
+      Context context, @Nullable String query, boolean isRegularSearch, boolean birthdaysOnly) {
     super(
         context,
         buildUri(query),
@@ -58,6 +73,7 @@ public final class SearchContactsCursorLoader extends CursorLoader {
         getSortKey(context) + " ASC");
     this.query = TextUtils.isEmpty(query) ? "" : query;
     this.isRegularSearch = isRegularSearch;
+    this.birthdaysOnly = birthdaysOnly;
   }
 
   private static String[] getProjection(Context context) {
@@ -92,7 +108,126 @@ public final class SearchContactsCursorLoader extends CursorLoader {
       LogUtil.i("SearchContactsCursorLoader.loadInBackground", "Contacts permission denied.");
       return null;
     }
+    if (birthdaysOnly) {
+      return birthdaysThisMonthLoadInBackground();
+    }
     return isRegularSearch ? regularSearchLoadInBackground() : dialpadSearchLoadInBackground();
+  }
+
+  private Cursor birthdaysThisMonthLoadInBackground() {
+    int currentMonth = Calendar.getInstance().get(Calendar.MONTH) + 1;
+    String lowerQuery = query.toLowerCase(Locale.getDefault()).trim();
+    MatrixCursor resultCursor = new MatrixCursor(Projections.CP2_PROJECTION);
+
+    String[] eventProjection =
+        new String[] {
+          Event.CONTACT_ID,
+          Data.DISPLAY_NAME_PRIMARY,
+          Data.PHOTO_ID,
+          Data.PHOTO_THUMBNAIL_URI,
+          Data.LOOKUP_KEY,
+          Event.START_DATE
+        };
+    String selection = Data.MIMETYPE + "=? AND " + Event.TYPE + "=?";
+    String[] selectionArgs =
+        new String[] {Event.CONTENT_ITEM_TYPE, Integer.toString(Event.TYPE_BIRTHDAY)};
+
+    Map<Long, String> phoneByContact = loadPrimaryPhonesByContact();
+    Set<Long> addedContactIds = new HashSet<>();
+
+    try (Cursor c =
+        getContext()
+            .getContentResolver()
+            .query(
+                Data.CONTENT_URI,
+                eventProjection,
+                selection,
+                selectionArgs,
+                Data.DISPLAY_NAME_PRIMARY + " ASC")) {
+      if (c != null) {
+        while (c.moveToNext()) {
+          long contactId = c.getLong(0);
+          String name = c.getString(1);
+          String startDate = c.getString(5);
+          if (TextUtils.isEmpty(name) || !isDateInMonth(startDate, currentMonth)) {
+            continue;
+          }
+          if (!TextUtils.isEmpty(lowerQuery)
+              && !name.toLowerCase(Locale.getDefault()).contains(lowerQuery)) {
+            continue;
+          }
+          if (!addedContactIds.add(contactId)) {
+            continue;
+          }
+          Object[] row = new Object[Projections.CP2_PROJECTION.length];
+          row[Projections.ID] = contactId;
+          row[Projections.PHONE_TYPE] = Phone.TYPE_CUSTOM;
+          row[Projections.PHONE_LABEL] = startDate;
+          row[Projections.PHONE_NUMBER] = phoneByContact.getOrDefault(contactId, "");
+          row[Projections.DISPLAY_NAME] = name;
+          row[Projections.PHOTO_ID] = c.getLong(2);
+          row[Projections.PHOTO_URI] = c.getString(3);
+          row[Projections.LOOKUP_KEY] = c.getString(4);
+          row[Projections.CARRIER_PRESENCE] = 0;
+          row[Projections.CONTACT_ID] = contactId;
+          resultCursor.addRow(row);
+        }
+      }
+    }
+
+    if (resultCursor.getCount() == 0) {
+      return new RegularSearchCursor(new Cursor[] {resultCursor});
+    }
+    MatrixCursor headerCursor = new MatrixCursor(SearchCursor.HEADER_PROJECTION);
+    headerCursor.addRow(new String[] {getContext().getString(R.string.search_birthdays_header)});
+    return new RegularSearchCursor(new Cursor[] {headerCursor, resultCursor});
+  }
+
+  private Map<Long, String> loadPrimaryPhonesByContact() {
+    Map<Long, String> phones = new ArrayMap<>();
+    String[] projection = new String[] {Phone.CONTACT_ID, Phone.NUMBER};
+    try (Cursor c =
+        getContext()
+            .getContentResolver()
+            .query(
+                Phone.CONTENT_URI,
+                projection,
+                Phone.NUMBER + " IS NOT NULL",
+                null,
+                Phone.IS_PRIMARY + " DESC")) {
+      if (c != null) {
+        while (c.moveToNext()) {
+          long contactId = c.getLong(0);
+          String number = c.getString(1);
+          if (!phones.containsKey(contactId) && !TextUtils.isEmpty(number)) {
+            phones.put(contactId, number);
+          }
+        }
+      }
+    }
+    return phones;
+  }
+
+  private static boolean isDateInMonth(@Nullable String startDate, int targetMonth) {
+    if (TextUtils.isEmpty(startDate)) {
+      return false;
+    }
+    // Supports standard ContactsContract formats: YYYY-MM-DD and --MM-DD
+    String normalized = startDate.startsWith("--") ? startDate.substring(2) : startDate;
+    String[] parts = normalized.split("-");
+    try {
+      int month;
+      if (startDate.startsWith("--") && parts.length >= 1) {
+        month = Integer.parseInt(parts[0]);
+      } else if (parts.length >= 2) {
+        month = Integer.parseInt(parts[1]);
+      } else {
+        return false;
+      }
+      return month == targetMonth;
+    } catch (NumberFormatException e) {
+      return false;
+    }
   }
 
   private Cursor regularSearchLoadInBackground() {

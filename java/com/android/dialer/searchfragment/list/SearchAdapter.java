@@ -32,6 +32,7 @@ import com.android.dialer.R;
 import com.android.dialer.common.Assert;
 import com.android.dialer.searchfragment.common.RowClickListener;
 import com.android.dialer.searchfragment.common.SearchCursor;
+import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.searchfragment.cp2.SearchContactViewHolder;
 import com.android.dialer.searchfragment.directories.DirectoryContactViewHolder;
 import com.android.dialer.searchfragment.list.SearchCursorManager.RowType;
@@ -40,7 +41,8 @@ import com.android.dialer.searchfragment.nearbyplaces.NearbyPlaceViewHolder;
 import java.util.List;
 
 /** RecyclerView adapter for {@link NewSearchFragment}. */
-public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
+public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder>
+    implements SearchContactViewHolder.ExpandListener {
 
   private final SearchCursorManager searchCursorManager;
   private final Context context;
@@ -52,6 +54,8 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
   private OnClickListener allowClickListener;
   private OnClickListener dismissClickListener;
   private final RowClickListener rowClickListener;
+  @Nullable private String expandedRowKey;
+  private @SearchScope int searchScope = SearchScope.NONE;
 
   public SearchAdapter(
       Context context, SearchCursorManager searchCursorManager, RowClickListener rowClickListener) {
@@ -66,7 +70,8 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
       case RowType.CONTACT_ROW:
         return new SearchContactViewHolder(
             LayoutInflater.from(context).inflate(R.layout.search_contact_row, root, false),
-            rowClickListener);
+            rowClickListener,
+            this);
       case RowType.NEARBY_PLACES_ROW:
         return new NearbyPlaceViewHolder(
             LayoutInflater.from(context).inflate(R.layout.search_contact_row, root, false),
@@ -103,7 +108,10 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
   @Override
   public void onBindViewHolder(ViewHolder holder, int position) {
     if (holder instanceof SearchContactViewHolder) {
-      ((SearchContactViewHolder) holder).bind(searchCursorManager.getCursor(position), query);
+      SearchCursor cursor = searchCursorManager.getCursor(position);
+      String key = SearchContactViewHolder.buildRowKey(cursor);
+      ((SearchContactViewHolder) holder)
+          .bind(cursor, query, key.equals(expandedRowKey), searchScope);
     } else if (holder instanceof NearbyPlaceViewHolder) {
       ((NearbyPlaceViewHolder) holder).bind(searchCursorManager.getCursor(position), query);
     } else if (holder instanceof DirectoryContactViewHolder) {
@@ -148,6 +156,18 @@ public final class SearchAdapter extends RecyclerView.Adapter<ViewHolder> {
     if (searchCursorManager.setQuery(query)) {
       notifyDataSetChanged();
     }
+  }
+
+  public void setSearchScope(@SearchScope int searchScope) {
+    this.searchScope = searchScope;
+    expandedRowKey = null;
+    notifyDataSetChanged();
+  }
+
+  @Override
+  public void onExpandToggled(String rowKey) {
+    expandedRowKey = rowKey.equals(expandedRowKey) ? null : rowKey;
+    notifyDataSetChanged();
   }
 
   /** Sets the actions to be shown at the bottom of the search results. */

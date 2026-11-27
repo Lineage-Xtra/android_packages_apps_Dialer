@@ -34,6 +34,14 @@
   <!-- Hint displayed in dialer search box when there is no query that is currently typed.
        [CHAR LIMIT=30] -->
   <string name="dialer_hint_find_contact">Search contacts</string>
+  <string name="dialer_hint_search_contacts_and_calls">Search contacts &amp; calls</string>
+
+  <!-- Scoped search filter chips -->
+  <string name="search_scope_call">Call</string>
+  <string name="search_scope_message">Message</string>
+  <string name="search_scope_email">Email</string>
+  <string name="search_scope_edit">Edit</string>
+  <string name="search_scope_birthdays">Birthdays</string>
 
   <!-- Show users their settings [CHAR LIMIT=20] -->
   <string name="settings">Settings</string>

@@ -20,4 +20,22 @@
 
   <!-- Shortcut item used to make a voice call directly from search. [CHAR LIMIT=25] -->
   <string name="search_shortcut_make_voice_call">Call <xliff:g id="phone_number">%1$s</xliff:g></string>
+
+  <!-- Inline expanded search result actions -->
+  <string name="search_inline_action_message">Message</string>
+  <string name="search_inline_action_call_history">Call history</string>
+
+  <!-- Search command shortcuts -->
+  <string name="search_cmd_start_call_title">Start call</string>
+  <string name="search_cmd_start_call_keyword">call</string>
+  <string name="search_cmd_send_message_title">Send message</string>
+  <string name="search_cmd_send_message_keyword">msg</string>
+  <string name="search_cmd_send_email_title">Send email</string>
+  <string name="search_cmd_send_email_keyword">email</string>
+  <string name="search_cmd_edit_contact_title">Edit contact</string>
+  <string name="search_cmd_edit_contact_keyword">edit</string>
+  <string name="search_cmd_birthdays_title">Birthdays this month</string>
+  <string name="search_cmd_birthdays_keyword">birthdays</string>
+  <string name="search_birthdays_header">Birthdays this month</string>
+  <string name="search_no_email_for_contact">No email address found for this contact</string>
 </resources>

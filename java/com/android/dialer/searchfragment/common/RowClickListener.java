@@ -17,6 +17,8 @@
 
 package com.android.dialer.searchfragment.common;
 
+import android.net.Uri;
+
 /** Interface of possible actions that can be performed by search elements. */
 public interface RowClickListener {
 
@@ -33,4 +35,29 @@ public interface RowClickListener {
    * @param ranking position in the list relative to the other elements
    */
   void placeVideoCall(String phoneNumber, int ranking);
+
+  /** Opens SMS app for the given number. */
+  default void sendSms(String phoneNumber) {}
+
+  /** Opens call history / details for the given contact or phone number. */
+  default void openCallHistory(
+      long contactId,
+      Uri contactUri,
+      String name,
+      String number,
+      String label,
+      long photoId,
+      String photoUri) {}
+
+  /** Handles tapping a contact row when a search scope chip is active. */
+  default void onScopedContactClicked(
+      @SearchScope int scope,
+      long contactId,
+      Uri contactUri,
+      String name,
+      String number,
+      int ranking) {}
+
+  /** Handles tapping a search command shortcut item. */
+  default void onCommandSelected(@SearchScope int scope) {}
 }

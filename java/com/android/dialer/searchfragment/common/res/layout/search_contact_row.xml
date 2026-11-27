@@ -15,69 +15,129 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License
   -->
-<RelativeLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/search_row_height"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:background="?android:attr/selectableItemBackground">
-
-  <QuickContactBadge
-      android:id="@+id/photo"
-      android:layout_width="@dimen/search_row_height"
-      android:layout_height="@dimen/search_row_height"
-      android:padding="@dimen/search_photo_padding"
-      android:clickable="false"
-      android:forceDarkAllowed="false" />
+    android:layout_height="wrap_content"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
   <LinearLayout
-      android:orientation="vertical"
-      android:layout_width="wrap_content"
+      android:id="@+id/search_contact_card"
+      android:orientation="horizontal"
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_toEndOf="@+id/photo"
-      android:layout_toStartOf="@+id/call_to_action"
-      android:layout_centerVertical="true"
-      android:layout_marginStart="8dp">
+      android:minHeight="@dimen/search_row_height"
+      android:gravity="center_vertical"
+      android:paddingStart="8dp"
+      android:paddingEnd="4dp"
+      android:paddingTop="6dp"
+      android:paddingBottom="6dp"
+      android:background="?android:attr/selectableItemBackground">
 
-    <com.android.dialer.widget.BidiTextView
-        android:id="@+id/primary"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical|start"
-        android:fontFamily="@*android:string/config_bodyFontFamily"
-        style="@style/Dialer.TextAppearance.Primary"/>
+    <QuickContactBadge
+        android:id="@+id/photo"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:clickable="false"
+        android:forceDarkAllowed="false"/>
 
-    <com.android.dialer.widget.BidiTextView
-        android:id="@+id/secondary"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical|start"
-        android:fontFamily="@*android:string/config_bodyFontFamily"
-        style="@style/Dialer.TextAppearance.Secondary"/>
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="4dp">
+
+      <com.android.dialer.widget.BidiTextView
+          android:id="@+id/primary"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical|start"
+          android:maxLines="1"
+          android:ellipsize="end"
+          android:fontFamily="@*android:string/config_bodyFontFamily"
+          style="@style/Dialer.TextAppearance.Primary"/>
+
+      <com.android.dialer.widget.BidiTextView
+          android:id="@+id/secondary"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical|start"
+          android:maxLines="1"
+          android:ellipsize="end"
+          android:fontFamily="@*android:string/config_bodyFontFamily"
+          style="@style/Dialer.TextAppearance.Secondary"/>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/work_icon"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:padding="6dp"
+        android:src="@drawable/ic_work_profile"
+        android:scaleType="centerInside"
+        android:visibility="gone"
+        app:tint="?colorIcon"/>
+
+    <ImageView
+        android:id="@+id/search_expand_button"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginEnd="2dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:importantForAccessibility="no"
+        android:scaleType="center"
+        android:src="@drawable/ic_expand_more_24"
+        app:tint="?colorIcon"/>
+
+    <ImageView
+        android:id="@+id/call_to_action"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:scaleType="center"
+        android:src="@drawable/quantum_ic_call_vd_theme_24"
+        app:tint="?colorIcon"/>
   </LinearLayout>
 
-  <ImageView
-      android:id="@+id/call_to_action"
-      android:layout_width="@dimen/search_row_height"
-      android:layout_height="@dimen/search_row_height"
-      android:layout_alignParentEnd="true"
-      android:padding="@dimen/call_to_action_padding"
-      android:visibility="gone"
-      android:scaleType="center"
-      app:tint="?colorIcon" />
+  <!-- Inline expanded actions matching M3 segmented cards -->
+  <LinearLayout
+      android:id="@+id/search_contact_actions"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:visibility="gone">
 
-  <ImageView
-      android:id="@+id/work_icon"
-      android:layout_width="@dimen/search_row_height"
-      android:layout_height="@dimen/search_row_height"
-      android:layout_alignParentEnd="true"
-      android:layout_centerVertical="true"
-      android:padding="@dimen/call_to_action_padding"
-      android:src="@drawable/ic_work_profile"
-      android:scaleType="centerInside"
-      android:visibility="gone"
-      app:tint="?colorIcon" />
-</RelativeLayout>
+    <LinearLayout
+        android:id="@+id/search_action_message"
+        style="@style/CallLogActionStyle">
+
+      <ImageView
+          style="@style/CallLogActionIconStyle"
+          android:src="@drawable/quantum_ic_message_vd_theme_24"/>
+
+      <TextView
+          style="@style/CallLogActionTextStyle"
+          android:text="@string/search_inline_action_message"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/search_action_call_history"
+        style="@style/CallLogActionStyle">
+
+      <ImageView
+          style="@style/CallLogActionIconStyle"
+          android:src="@drawable/quantum_ic_history_vd_theme_24"/>
+
+      <TextView
+          style="@style/CallLogActionTextStyle"
+          android:text="@string/search_inline_action_call_history"/>
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

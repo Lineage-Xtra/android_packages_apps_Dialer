@@ -27,6 +27,7 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -37,6 +38,7 @@ import com.android.dialer.R;
 import com.android.dialer.animation.AnimUtils;
 import com.android.dialer.common.Assert;
 import com.android.dialer.common.UiUtil;
+import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.util.DialerUtils;
 
 import java.util.Optional;
@@ -62,6 +64,10 @@ final class SearchBarView extends FrameLayout {
   private View searchBoxCollapsed;
   private View searchBoxExpanded;
   private View clearButton;
+  private View scopeChip;
+  private ImageView scopeChipIcon;
+  private TextView scopeChipLabel;
+  private @SearchScope int currentScope = SearchScope.NONE;
 
   public SearchBarView(@NonNull Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
@@ -80,16 +86,24 @@ final class SearchBarView extends FrameLayout {
     searchBoxTextView = findViewById(R.id.search_box_start_search);
     searchBoxCollapsed = findViewById(R.id.search_box_collapsed);
     searchBoxExpanded = findViewById(R.id.search_box_expanded);
+    scopeChip = findViewById(R.id.search_scope_chip);
+    scopeChipIcon = findViewById(R.id.search_scope_chip_icon);
+    scopeChipLabel = findViewById(R.id.search_scope_chip_label);
 
     setOnClickListener(v -> listener.onSearchBarClicked());
     findViewById(R.id.voice_search_button).setOnClickListener(v -> voiceSearchClicked());
     findViewById(R.id.search_back_button).setOnClickListener(v -> onSearchBackButtonClicked());
     clearButton.setOnClickListener(v -> onSearchClearButtonClicked());
+    scopeChip.setOnClickListener(v -> setSearchScope(SearchScope.NONE, true));
     searchBox.addTextChangedListener(new SearchBoxTextWatcher());
   }
 
   private void onSearchClearButtonClicked() {
-    searchBox.setText("");
+    if (!TextUtils.isEmpty(searchBox.getText())) {
+      searchBox.setText("");
+    } else if (currentScope != SearchScope.NONE) {
+      setSearchScope(SearchScope.NONE, true);
+    }
   }
 
   private void onSearchBackButtonClicked() {
@@ -123,7 +137,7 @@ final class SearchBarView extends FrameLayout {
     int duration = animate ? ANIMATION_DURATION : 0;
     searchBoxExpanded.setVisibility(VISIBLE);
     AnimUtils.crossFadeViews(searchBoxExpanded, searchBoxCollapsed, duration);
-    ValueAnimator animator = ValueAnimator.ofFloat(EXPAND_MARGIN_FRACTION_START, 0f);
+    ValueAnimator animator = ValueAnimator.ofFloat(EXPAND_MARGIN_FRACTION_START, EXPAND_MARGIN_FRACTION_START);
     animator.addUpdateListener(animation -> setMargins((Float) animation.getAnimatedValue()));
     animator.setDuration(duration);
     animator.addListener(
@@ -144,7 +158,7 @@ final class SearchBarView extends FrameLayout {
             if (requestFocus) {
               searchBox.requestFocus();
             }
-            setBackgroundResource(R.drawable.search_bar_background);
+            setBackgroundResource(R.drawable.search_bar_background_rounded_corners);
           }
         });
     animator.start();
@@ -158,7 +172,7 @@ final class SearchBarView extends FrameLayout {
 
     int duration = animate ? ANIMATION_DURATION : 0;
     AnimUtils.crossFadeViews(searchBoxCollapsed, searchBoxExpanded, duration);
-    ValueAnimator animator = ValueAnimator.ofFloat(0f, EXPAND_MARGIN_FRACTION_START);
+    ValueAnimator animator = ValueAnimator.ofFloat(EXPAND_MARGIN_FRACTION_START, EXPAND_MARGIN_FRACTION_START);
     animator.addUpdateListener(animation -> setMargins((Float) animation.getAnimatedValue()));
     animator.setDuration(duration);
 
@@ -174,6 +188,7 @@ final class SearchBarView extends FrameLayout {
           @Override
           public void onAnimationEnd(Animator animation) {
             super.onAnimationEnd(animation);
+            setSearchScope(SearchScope.NONE, true);
             searchBox.setText("");
             searchBoxExpanded.setVisibility(INVISIBLE);
             setBackgroundResource(R.drawable.search_bar_background_rounded_corners);
@@ -229,6 +244,51 @@ final class SearchBarView extends FrameLayout {
     searchBoxTextView.setText(hint);
   }
 
+  public void setSearchScope(@SearchScope int scope, boolean clearQueryAndNotify) {
+    currentScope = scope;
+    if (scope == SearchScope.NONE) {
+      scopeChip.setVisibility(GONE);
+    } else {
+      scopeChip.setVisibility(VISIBLE);
+      switch (scope) {
+        case SearchScope.CALL:
+          scopeChipIcon.setImageResource(R.drawable.quantum_ic_call_vd_theme_24);
+          scopeChipLabel.setText(R.string.search_scope_call);
+          break;
+        case SearchScope.MESSAGE:
+          scopeChipIcon.setImageResource(R.drawable.quantum_ic_message_vd_theme_24);
+          scopeChipLabel.setText(R.string.search_scope_message);
+          break;
+        case SearchScope.EMAIL:
+          scopeChipIcon.setImageResource(R.drawable.ic_mail_outline_24);
+          scopeChipLabel.setText(R.string.search_scope_email);
+          break;
+        case SearchScope.EDIT:
+          scopeChipIcon.setImageResource(R.drawable.quantum_ic_edit_vd_theme_24);
+          scopeChipLabel.setText(R.string.search_scope_edit);
+          break;
+        case SearchScope.BIRTHDAYS:
+          scopeChipIcon.setImageResource(R.drawable.quantum_ic_person_vd_theme_24);
+          scopeChipLabel.setText(R.string.search_scope_birthdays);
+          break;
+        default:
+          scopeChip.setVisibility(GONE);
+          currentScope = SearchScope.NONE;
+          break;
+      }
+    }
+    clearButton.setVisibility(
+        TextUtils.isEmpty(searchBox.getText()) && currentScope == SearchScope.NONE ? GONE : VISIBLE);
+    if (clearQueryAndNotify) {
+      if (listener != null) {
+        listener.onSearchScopeChanged(currentScope);
+      }
+      if (!TextUtils.isEmpty(searchBox.getText())) {
+        searchBox.setText("");
+      }
+    }
+  }
+
   /** Handles logic for text changes in the search box. */
   private class SearchBoxTextWatcher implements TextWatcher {
 
@@ -240,10 +300,30 @@ final class SearchBarView extends FrameLayout {
 
     @Override
     public void afterTextChanged(Editable s) {
-      clearButton.setVisibility(TextUtils.isEmpty(s) ? GONE : VISIBLE);
+      clearButton.setVisibility(
+          TextUtils.isEmpty(s) && currentScope == SearchScope.NONE ? GONE : VISIBLE);
       if (skipLatestTextChange) {
         skipLatestTextChange = false;
         return;
+      }
+
+      if (currentScope == SearchScope.NONE && s != null) {
+        String raw = s.toString();
+        String lower = raw.toLowerCase();
+        int matchedScope = SearchScope.NONE;
+        if ("call ".equals(lower)) {
+          matchedScope = SearchScope.CALL;
+        } else if ("msg ".equals(lower)) {
+          matchedScope = SearchScope.MESSAGE;
+        } else if ("email ".equals(lower)) {
+          matchedScope = SearchScope.EMAIL;
+        } else if ("edit ".equals(lower)) {
+          matchedScope = SearchScope.EDIT;
+        }
+        if (matchedScope != SearchScope.NONE) {
+          setSearchScope(matchedScope, true);
+          return;
+        }
       }
 
       // afterTextChanged is called each time the device is rotated (or the activity is recreated).

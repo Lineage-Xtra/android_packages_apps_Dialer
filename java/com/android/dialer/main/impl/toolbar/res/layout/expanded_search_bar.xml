@@ -32,14 +32,46 @@
       android:background="?attr/selectableItemBackgroundBorderless"
       android:contentDescription="@string/action_menu_back_from_search"
       android:src="@drawable/quantum_ic_arrow_back_vd_theme_24"
-      app:tint="?colorIcon" />
+      app:tint="?colorIcon"/>
+
+  <LinearLayout
+      android:id="@+id/search_scope_chip"
+      android:layout_width="wrap_content"
+      android:layout_height="34dp"
+      android:layout_toEndOf="@+id/search_back_button"
+      android:layout_centerVertical="true"
+      android:layout_marginStart="2dp"
+      android:layout_marginEnd="6dp"
+      android:paddingStart="10dp"
+      android:paddingEnd="12dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:background="@drawable/search_scope_chip_bg"
+      android:visibility="gone">
+
+    <ImageView
+        android:id="@+id/search_scope_chip_icon"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:importantForAccessibility="no"
+        app:tint="@color/dialer_call_direction_icon"/>
+
+    <TextView
+        android:id="@+id/search_scope_chip_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:textSize="14sp"
+        android:fontFamily="@*android:string/config_headlineFontFamilyMedium"
+        android:textColor="?android:attr/textColorPrimary"/>
+  </LinearLayout>
 
   <EditText
       android:forceDarkAllowed="false"
       android:id="@+id/search_view"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_toEndOf="@+id/search_back_button"
+      android:layout_toEndOf="@+id/search_scope_chip"
       android:layout_toStartOf="@+id/search_clear_button"
       android:layout_centerVertical="true"
       android:layout_marginStart="8dp"
@@ -48,7 +80,7 @@
       android:imeOptions="flagNoExtractUi"
       android:inputType="textFilter"
       android:maxLines="1"
-      android:hint="@string/dialer_hint_find_contact"
+      android:hint="@string/dialer_hint_search_contacts_and_calls"
       android:textColor="?android:attr/textColorSecondary"
       android:textColorHint="?android:attr/textColorHint"
       android:textCursorDrawable="@drawable/custom_cursor"
@@ -65,5 +97,5 @@
       android:contentDescription="@string/description_clear_search"
       android:src="@drawable/quantum_ic_close_vd_theme_24"
       android:visibility="gone"
-      app:tint="?colorIcon" />
+      app:tint="?colorIcon"/>
 </RelativeLayout>

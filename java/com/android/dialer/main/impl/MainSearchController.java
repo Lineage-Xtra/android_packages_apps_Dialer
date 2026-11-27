@@ -49,6 +49,7 @@ import com.android.dialer.helplines.HelplineActivity;
 import com.android.dialer.main.impl.bottomnav.BottomNavBar;
 import com.android.dialer.main.impl.toolbar.MainToolbar;
 import com.android.dialer.main.impl.toolbar.SearchBarListener;
+import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.searchfragment.list.NewSearchFragment;
 import com.android.dialer.searchfragment.list.NewSearchFragment.SearchFragmentListener;
 import com.android.dialer.smartdial.util.SmartDialNameMatcher;
@@ -429,6 +430,17 @@ public class MainSearchController implements SearchBarListener {
     if (searchFragment != null) {
       searchFragment.setQuery(query, CallInitiationType.Type.REGULAR_SEARCH);
     }
+  }
+
+  @Override
+  public void onSearchScopeChanged(@SearchScope int scope) {
+    if (searchFragment != null) {
+      searchFragment.setSearchScope(scope);
+    }
+  }
+
+  public void onSearchCommandSelected(@SearchScope int scope) {
+    toolbar.setSearchScope(scope);
   }
 
   /** @see OnDialpadQueryChangedListener#onDialpadQueryChanged(java.lang.String) */

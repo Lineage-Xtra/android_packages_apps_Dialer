@@ -33,6 +33,7 @@ import androidx.appcompat.widget.Toolbar;
 import com.android.dialer.R;
 import com.android.dialer.common.Assert;
 import com.android.dialer.common.LogUtil;
+import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.util.ViewUtil;
 
 import java.util.Optional;
@@ -171,6 +172,10 @@ public final class MainToolbar extends Toolbar implements PopupMenu.OnMenuItemCl
 
   public void setHint(@StringRes int hint) {
     searchBar.setHint(hint);
+  }
+
+  public void setSearchScope(@SearchScope int scope) {
+    searchBar.setSearchScope(scope, true);
   }
 
   public void showClearFrequents(boolean show) {

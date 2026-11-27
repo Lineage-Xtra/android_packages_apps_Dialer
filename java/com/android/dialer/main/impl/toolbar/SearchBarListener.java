@@ -22,6 +22,8 @@ import android.view.MenuItem;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.android.dialer.searchfragment.common.SearchScope;
+
 /** Useful callback for {@link SearchBarView} listeners. */
 public interface SearchBarListener {
 
@@ -30,6 +32,9 @@ public interface SearchBarListener {
 
   /** Called when the search query updates. */
   void onSearchQueryUpdated(String query);
+
+  /** Called when the active search scope chip changes. */
+  default void onSearchScopeChanged(@SearchScope int scope) {}
 
   /** Called when the back button is clicked in the search bar. */
   void onSearchBackButtonClicked();

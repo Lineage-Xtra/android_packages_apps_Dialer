@@ -31,6 +31,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.dialer.R;
 import com.android.dialer.common.Assert;
 import com.android.dialer.searchfragment.common.RowClickListener;
+import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.util.DialerUtils;
 import com.android.dialer.util.IntentUtil;
 
@@ -50,7 +51,12 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
     Action.ADD_TO_CONTACT,
     Action.SEND_SMS,
     Action.MAKE_VILTE_CALL,
-    Action.MAKE_VOICE_CALL
+    Action.MAKE_VOICE_CALL,
+    Action.CMD_START_CALL,
+    Action.CMD_SEND_MESSAGE,
+    Action.CMD_SEND_EMAIL,
+    Action.CMD_EDIT_CONTACT,
+    Action.CMD_BIRTHDAYS_THIS_MONTH
   })
   @interface Action {
     int INVALID = 0;
@@ -64,11 +70,18 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
     int MAKE_VILTE_CALL = 4;
     /** Places a voice call to the number. */
     int MAKE_VOICE_CALL = 5;
+    /** Scoped command shortcuts. */
+    int CMD_START_CALL = 6;
+    int CMD_SEND_MESSAGE = 7;
+    int CMD_SEND_EMAIL = 8;
+    int CMD_EDIT_CONTACT = 9;
+    int CMD_BIRTHDAYS_THIS_MONTH = 10;
   }
 
   private final Context context;
   private final ImageView actionImage;
   private final TextView actionText;
+  private final TextView actionSubtext;
   private final RowClickListener listener;
 
   private @Action int action;
@@ -80,6 +93,7 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
     context = view.getContext();
     actionImage = view.findViewById(R.id.search_action_image);
     actionText = view.findViewById(R.id.search_action_text);
+    actionSubtext = view.findViewById(R.id.search_action_subtext);
     this.listener = listener;
     view.setOnClickListener(this);
   }
@@ -88,6 +102,8 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
     this.action = action;
     this.position = position;
     this.query = query;
+    actionSubtext.setVisibility(View.GONE);
+
     switch (action) {
       case Action.ADD_TO_CONTACT:
         actionText.setText(R.string.search_shortcut_add_to_contact);
@@ -108,6 +124,36 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
       case Action.MAKE_VOICE_CALL:
         actionText.setText(context.getString(R.string.search_shortcut_make_voice_call, query));
         actionImage.setImageResource(R.drawable.quantum_ic_phone_vd_theme_24);
+        break;
+      case Action.CMD_START_CALL:
+        actionText.setText(R.string.search_cmd_start_call_title);
+        actionSubtext.setText(R.string.search_cmd_start_call_keyword);
+        actionSubtext.setVisibility(View.VISIBLE);
+        actionImage.setImageResource(R.drawable.quantum_ic_call_vd_theme_24);
+        break;
+      case Action.CMD_SEND_MESSAGE:
+        actionText.setText(R.string.search_cmd_send_message_title);
+        actionSubtext.setText(R.string.search_cmd_send_message_keyword);
+        actionSubtext.setVisibility(View.VISIBLE);
+        actionImage.setImageResource(R.drawable.quantum_ic_message_vd_theme_24);
+        break;
+      case Action.CMD_SEND_EMAIL:
+        actionText.setText(R.string.search_cmd_send_email_title);
+        actionSubtext.setText(R.string.search_cmd_send_email_keyword);
+        actionSubtext.setVisibility(View.VISIBLE);
+        actionImage.setImageResource(R.drawable.ic_mail_outline_24);
+        break;
+      case Action.CMD_EDIT_CONTACT:
+        actionText.setText(R.string.search_cmd_edit_contact_title);
+        actionSubtext.setText(R.string.search_cmd_edit_contact_keyword);
+        actionSubtext.setVisibility(View.VISIBLE);
+        actionImage.setImageResource(R.drawable.quantum_ic_edit_vd_theme_24);
+        break;
+      case Action.CMD_BIRTHDAYS_THIS_MONTH:
+        actionText.setText(R.string.search_cmd_birthdays_title);
+        actionSubtext.setText(R.string.search_cmd_birthdays_keyword);
+        actionSubtext.setVisibility(View.VISIBLE);
+        actionImage.setImageResource(R.drawable.quantum_ic_person_vd_theme_24);
         break;
       case Action.INVALID:
       default:
@@ -140,6 +186,26 @@ final class SearchActionViewHolder extends RecyclerView.ViewHolder implements On
 
       case Action.MAKE_VOICE_CALL:
         listener.placeVoiceCall(query, position);
+        break;
+
+      case Action.CMD_START_CALL:
+        listener.onCommandSelected(SearchScope.CALL);
+        break;
+
+      case Action.CMD_SEND_MESSAGE:
+        listener.onCommandSelected(SearchScope.MESSAGE);
+        break;
+
+      case Action.CMD_SEND_EMAIL:
+        listener.onCommandSelected(SearchScope.EMAIL);
+        break;
+
+      case Action.CMD_EDIT_CONTACT:
+        listener.onCommandSelected(SearchScope.EDIT);
+        break;
+
+      case Action.CMD_BIRTHDAYS_THIS_MONTH:
+        listener.onCommandSelected(SearchScope.BIRTHDAYS);
         break;
 
       case Action.INVALID:
