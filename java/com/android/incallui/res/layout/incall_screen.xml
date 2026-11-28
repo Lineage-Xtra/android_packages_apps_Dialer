@@ -27,6 +27,13 @@
     android:visibility="gone"
     android:importantForAccessibility="no" />
 
+  <View
+    android:id="@+id/calling_card_scrim"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="gone"
+    android:importantForAccessibility="no" />
+
   <FrameLayout
     android:id="@+id/main"
     android:layout_width="match_parent"

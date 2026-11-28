@@ -186,6 +186,7 @@ public class InCallFragment extends Fragment
             (ImageView) view.findViewById(R.id.contactgrid_avatar),
             getResources().getDimensionPixelSize(R.dimen.incall_avatar_size),
             true /* showAnonymousAvatar */);
+    contactGridManager.setAllowAvatarWithCallingCard(true);
     contactGridManager.onMultiWindowModeChanged(getActivity().isInMultiWindowMode());
 
     paginator = (InCallPaginator) view.findViewById(R.id.incall_paginator);
@@ -391,6 +392,9 @@ public class InCallFragment extends Fragment
     // This check is needed because there is a race condition where we attempt to update
     // ButtonGridFragment before it is ready, so we check whether it is ready first and once it is
     // ready, #onButtonGridCreated will mark the dialpad button as isShowing.
+    if (contactGridManager != null) {
+      contactGridManager.setAvatarHidden(isShowing);
+    }
     if (inCallButtonGridFragment != null) {
       // Update the Android Button's state to isShowing.
       inCallButtonGridFragment.onInCallScreenDialpadVisibilityChange(isShowing);

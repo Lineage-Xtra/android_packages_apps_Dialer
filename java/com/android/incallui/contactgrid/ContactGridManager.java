@@ -18,15 +18,20 @@
 package com.android.incallui.contactgrid;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.SystemClock;
 import android.telephony.PhoneNumberUtils;
 import android.text.BidiFormatter;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextDirectionHeuristics;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -67,6 +72,9 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
   private final ImageView connectionIconImageView;
   private final TextView statusTextView;
   private final ImageView recordDotImageView;
+  @Nullable private final View topPillContainer;
+  @Nullable private final ViewAnimator topTextSwitcher;
+  @Nullable private final Chronometer topTimerView;
 
   // Row 1: Jake Peralta        [Contact photo]
   // Row 1: Walgreens
@@ -92,8 +100,10 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
   private int avatarSize;
   private boolean hideAvatar;
   private boolean showAnonymousAvatar;
+  private boolean allowAvatarWithCallingCard;
   private boolean middleRowVisible = true;
   private boolean isTimerStarted;
+  private long recordingElapsedMs = -1L;
 
   // Row in emergency call: This phone's number: +1 (650) 253-0000
   private final TextView deviceNumberTextView;
@@ -114,6 +124,9 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
     connectionIconImageView = view.findViewById(R.id.contactgrid_connection_icon);
     statusTextView = view.findViewById(R.id.contactgrid_status_text);
     recordDotImageView = view.findViewById(R.id.contactgrid_record_dot);
+    topPillContainer = view.findViewById(R.id.incall_top_pill);
+    topTextSwitcher = view.findViewById(R.id.contactgrid_top_text_switcher);
+    topTimerView = view.findViewById(R.id.contactgrid_top_timer);
     contactNameTextView = view.findViewById(R.id.contactgrid_contact_name);
     workIconImageView = view.findViewById(R.id.contactgrid_workIcon);
     hdIconImageView = view.findViewById(R.id.contactgrid_hdIcon);
@@ -146,24 +159,48 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
 
   @Override
   public void onStartRecording() {
+    recordingElapsedMs = 0L;
     if (recordDotImageView != null) {
       recordDotImageView.setVisibility(View.VISIBLE);
+    }
+    if (topTimerView != null) {
+      updateBottomRow();
     }
   }
 
   @Override
   public void onStopRecording() {
+    recordingElapsedMs = -1L;
     if (recordDotImageView != null) {
       recordDotImageView.setVisibility(View.GONE);
     }
-    updateTopRow();
+    if (topTimerView != null) {
+      updateBottomRow();
+    } else {
+      updateTopRow();
+    }
   }
 
   @Override
   public void onRecordingTimeProgress(long elapsedTimeMs) {
+    recordingElapsedMs = elapsedTimeMs;
+    if (topTimerView != null) {
+      if (recordDotImageView != null) {
+        recordDotImageView.setVisibility(View.VISIBLE);
+      }
+      updateRecordingBottomText();
+      return;
+    }
     if (statusTextView != null) {
       statusTextView.setVisibility(View.VISIBLE);
       statusTextView.setText(DateUtils.formatElapsedTime(elapsedTimeMs / 1000));
+    }
+  }
+
+  public void setAllowAvatarWithCallingCard(boolean allow) {
+    if (allowAvatarWithCallingCard != allow) {
+      allowAvatarWithCallingCard = allow;
+      updatePrimaryNameAndPhoto();
     }
   }
 
@@ -252,9 +289,9 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
       return false;
     }
 
-    // Hide the small avatar bubble if a fullscreen Calling Card exists
-    if (primaryInfo != null && primaryInfo.number() != null) {
-      if (com.android.dialer.callingcard.CallingCardManager.getCardUri(context, primaryInfo.number()) != null) {
+    // Hide the small avatar bubble if a fullscreen Calling Card exists (unless blurred backdrop)
+    if (!allowAvatarWithCallingCard && primaryInfo != null && primaryInfo.number() != null) {
+      if (CallingCardManager.getCardUri(context, primaryInfo.number()) != null) {
         avatarImageView.setVisibility(View.GONE);
         return false;
       }
@@ -283,8 +320,77 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
    *   <li>Call from
    * </ul>
    */
+  private void updateRecordingBottomText() {
+    String elapsed = DateUtils.formatElapsedTime(Math.max(0L, recordingElapsedMs) / 1000);
+    String prefix = "REC ";
+    SpannableString spannable = new SpannableString(prefix + elapsed);
+    spannable.setSpan(
+        new StyleSpan(Typeface.BOLD), 0, prefix.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    spannable.setSpan(
+        new ForegroundColorSpan(Color.WHITE), 0, prefix.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    spannable.setSpan(
+        new ForegroundColorSpan(0xB3FFFFFF),
+        prefix.length(),
+        spannable.length(),
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    bottomTextView.setText(spannable);
+    bottomTextView.setAllCaps(false);
+    bottomTextSwitcher.setDisplayedChild(0);
+    bottomTextSwitcher.setVisibility(View.VISIBLE);
+  }
+
   private void updateTopRow() {
     TopRow.Info info = TopRow.getInfo(context, primaryCallState, primaryInfo);
+
+    if (topTimerView != null && topTextSwitcher != null) {
+      BottomRow.Info bottomInfo = BottomRow.getInfo(context, primaryCallState, primaryInfo);
+      if (info.icon != null) {
+        connectionIconImageView.setImageDrawable(info.icon);
+      } else {
+        connectionIconImageView.setImageResource(R.drawable.quantum_ic_call_vd_theme_24);
+      }
+      connectionIconImageView.setVisibility(View.VISIBLE);
+      topRowSpace.setVisibility(View.VISIBLE);
+
+      if (bottomInfo.isTimerVisible) {
+        if (topPillContainer != null) {
+          topPillContainer.setVisibility(View.VISIBLE);
+        }
+        topTextSwitcher.setDisplayedChild(1);
+        topTimerView.setBase(
+            primaryCallState.connectTimeMillis()
+                - System.currentTimeMillis()
+                + SystemClock.elapsedRealtime());
+        if (!isTimerStarted) {
+          LogUtil.i(
+              "ContactGridManager.updateTopRow",
+              "starting timer with base: %d",
+              topTimerView.getBase());
+          topTimerView.start();
+          isTimerStarted = true;
+        }
+      } else {
+        topTimerView.stop();
+        isTimerStarted = false;
+        topTextSwitcher.setDisplayedChild(0);
+        CharSequence pillText = !TextUtils.isEmpty(info.label) ? info.label : bottomInfo.label;
+        if (TextUtils.isEmpty(pillText)) {
+          if (topPillContainer != null) {
+            topPillContainer.setVisibility(View.INVISIBLE);
+          }
+          statusTextView.setText(null);
+        } else {
+          if (topPillContainer != null) {
+            topPillContainer.setVisibility(View.VISIBLE);
+          }
+          statusTextView.setText(pillText);
+          statusTextView.setVisibility(View.VISIBLE);
+          statusTextView.setSingleLine(true);
+          statusTextView.setSelected(true);
+        }
+      }
+      return;
+    }
 
     if (CallRecorder.getInstance().isRecording()) {
         if (recordDotImageView != null) {
@@ -352,51 +458,6 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
       contactNameTextView.setTextDirection(nameDirection);
     }
 
-    if (primaryInfo.number() != null) {
-      String cardUriString = CallingCardManager.getCardUri(context, primaryInfo.number());
-
-      View current = contactGridLayout;
-      current.setBackgroundResource(0); // Clear grid background
-
-      while (current.getParent() != null && current.getParent() instanceof ViewGroup) {
-          ViewGroup parent = (ViewGroup) current.getParent();
-          if (parent.getId() == android.R.id.content) {
-              break;
-          }
-          current = parent;
-          current.setBackgroundResource(0);
-      }
-
-      ViewGroup fragmentRoot = (ViewGroup) current;
-      ImageView bgView = fragmentRoot.findViewWithTag("CALLING_CARD_BG");
-
-      if (cardUriString != null) {
-        if (bgView == null) {
-          bgView = new ImageView(context);
-          bgView.setTag("CALLING_CARD_BG");
-          bgView.setLayoutParams(new ViewGroup.LayoutParams(
-              ViewGroup.LayoutParams.MATCH_PARENT, 
-              ViewGroup.LayoutParams.MATCH_PARENT));
-          bgView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-          fragmentRoot.addView(bgView, 0); 
-        }
-        bgView.setImageURI(Uri.parse(cardUriString));
-        bgView.setVisibility(View.VISIBLE);
-
-        for (int i = 0; i < fragmentRoot.getChildCount(); i++) {
-            View child = fragmentRoot.getChildAt(i);
-            if (child instanceof ImageView && child != bgView) {
-                if (child.getLayoutParams() != null && 
-                    child.getLayoutParams().height == ViewGroup.LayoutParams.MATCH_PARENT) {
-                    child.setVisibility(View.GONE);
-                }
-            }
-        }
-      } else if (bgView != null) {
-        bgView.setVisibility(View.GONE);
-      }
-    }
-
     if (avatarImageView != null) {
       if (hideAvatar) {
         avatarImageView.setVisibility(View.GONE);
@@ -449,7 +510,24 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
    * </ul>
    */
   private void updateBottomRow() {
+    if (topTimerView != null && CallRecorder.getInstance().isRecording()) {
+      workIconImageView.setVisibility(View.GONE);
+      hdIconImageView.setVisibility(View.GONE);
+      forwardIconImageView.setVisibility(View.GONE);
+      forwardedNumberView.setVisibility(View.GONE);
+      spamIconImageView.setVisibility(View.GONE);
+      if (recordDotImageView != null) {
+        recordDotImageView.setVisibility(View.VISIBLE);
+      }
+      updateRecordingBottomText();
+      return;
+    }
+
     BottomRow.Info info = BottomRow.getInfo(context, primaryCallState, primaryInfo);
+
+    if (recordDotImageView != null && topTimerView != null) {
+      recordDotImageView.setVisibility(View.GONE);
+    }
 
     bottomTextView.setText(info.label);
     bottomTextView.setAllCaps(info.isSpamIconVisible);
@@ -478,7 +556,7 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
     if (info.isForwardIconVisible) {
       forwardIconImageView.setVisibility(View.VISIBLE);
       forwardedNumberView.setVisibility(View.VISIBLE);
-      if (info.isTimerVisible) {
+      if (info.isTimerVisible && topTimerView == null) {
         bottomTextSwitcher.setVisibility(View.VISIBLE);
         if (ViewCompat.getLayoutDirection(contactGridLayout) == ViewCompat.LAYOUT_DIRECTION_LTR) {
           forwardedNumberView.setText(TextUtils.concat(info.label, " • "));
@@ -492,7 +570,14 @@ public class ContactGridManager implements CallRecorder.RecordingProgressListene
     } else {
       forwardIconImageView.setVisibility(View.GONE);
       forwardedNumberView.setVisibility(View.GONE);
-      bottomTextSwitcher.setVisibility(View.VISIBLE);
+      bottomTextSwitcher.setVisibility(
+          (topTimerView != null && TextUtils.isEmpty(info.label)) ? View.GONE : View.VISIBLE);
+    }
+
+    if (topTimerView != null) {
+      bottomTextSwitcher.setDisplayedChild(0);
+      bottomTimerView.stop();
+      return;
     }
 
     if (info.isTimerVisible) {

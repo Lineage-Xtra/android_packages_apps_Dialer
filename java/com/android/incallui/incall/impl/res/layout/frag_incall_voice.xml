@@ -32,76 +32,136 @@
         android:id="@id/incall_contact_grid"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:fitsSystemWindows="true"
-        android:gravity="center_horizontal"
+        android:layout_alignParentTop="true"
+        android:paddingTop="14dp"
+        android:gravity="center_horizontal|top"
         android:orientation="vertical">
+
+      <!-- Top Status / Timer Pill -->
+      <LinearLayout
+          android:id="@+id/incall_top_pill"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="28dp"
+          android:background="@drawable/incall_status_pill_bg"
+          android:gravity="center"
+          android:orientation="horizontal"
+          android:paddingStart="14dp"
+          android:paddingTop="6dp"
+          android:paddingEnd="14dp"
+          android:paddingBottom="6dp">
+
+        <ImageView
+            android:id="@id/contactgrid_connection_icon"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/quantum_ic_call_vd_theme_24"
+            app:tint="@android:color/white" />
+
+        <Space
+            android:id="@id/contactgrid_top_row_space"
+            android:layout_width="6dp"
+            android:layout_height="match_parent" />
+
+        <ViewAnimator
+            android:id="@+id/contactgrid_top_text_switcher"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:measureAllChildren="false">
+
+          <TextView
+              android:id="@id/contactgrid_status_text"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:ellipsize="marquee"
+              android:fontFamily="sans-serif-medium"
+              android:scrollHorizontally="true"
+              android:singleLine="true"
+              android:textColor="@android:color/white"
+              android:textSize="13sp"
+              tools:text="Calling…" />
+
+          <Chronometer
+              android:id="@+id/contactgrid_top_timer"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:fontFamily="sans-serif-medium"
+              android:fontFeatureSettings="tnum"
+              android:singleLine="true"
+              android:textColor="@android:color/white"
+              android:textSize="13sp"
+              tools:text="00:24" />
+        </ViewAnimator>
+      </LinearLayout>
 
       <ImageView
           android:id="@id/contactgrid_avatar"
           android:layout_width="@dimen/incall_avatar_size"
           android:layout_height="@dimen/incall_avatar_size"
-          android:layout_marginBottom="8dp"
-          android:elevation="2dp"/>
+          android:layout_marginBottom="18dp"
+          android:elevation="4dp" />
 
-      <include
-          layout="@layout/incall_contactgrid_top_row"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:layout_marginStart="@dimen/incall_window_margin_horizontal"
-          android:layout_marginEnd="@dimen/incall_window_margin_horizontal"/>
-
-      <!-- We have to keep deprecated singleLine to allow long text being truncated with ellipses.
-                 a bug -->
+      <!-- We have to keep deprecated singleLine to allow long text being truncated with ellipses. -->
       <com.android.incallui.autoresizetext.AutoResizeTextView
           android:id="@id/contactgrid_contact_name"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:layout_marginBottom="4dp"
           android:layout_marginStart="@dimen/incall_window_margin_horizontal"
           android:layout_marginEnd="@dimen/incall_window_margin_horizontal"
+          android:layout_marginBottom="6dp"
+          android:fontFamily="sans-serif-medium"
           android:singleLine="true"
           android:textAppearance="@style/Dialer.Incall.TextAppearance.Large"
-          app:autoResizeText_minTextSize="28sp"
+          android:textColor="@android:color/white"
+          app:autoResizeText_minTextSize="26sp"
           tools:ignore="Deprecated"
-          tools:text="Jake Peralta"/>
+          tools:text="John Doe" />
 
-      <include
-          layout="@layout/incall_contactgrid_bottom_row"
+      <LinearLayout
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:layout_marginStart="@dimen/incall_window_margin_horizontal"
-          android:layout_marginEnd="@dimen/incall_window_margin_horizontal"/>
+          android:layout_marginEnd="@dimen/incall_window_margin_horizontal"
+          android:gravity="center"
+          android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/contactgrid_record_dot"
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/incall_record_dot"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <include
+            layout="@layout/incall_contactgrid_bottom_row"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+      </LinearLayout>
 
       <FrameLayout
           android:id="@+id/incall_location_holder"
           android:layout_width="match_parent"
-          android:layout_height="match_parent"/>
+          android:layout_height="wrap_content" />
 
       <include
           layout="@layout/device_number_row"
           android:layout_width="match_parent"
-          android:layout_height="wrap_content"/>
+          android:layout_height="wrap_content" />
     </LinearLayout>
-
-    <!-- This empty view acts purely as the background. -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignTop="@+id/incall_pager"
-        android:layout_alignParentBottom="true"
-        android:layout_marginBottom="-100dp"
-        android:background="@drawable/incall_bottom_panel_bg"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight" 
-        android:elevation="1dp" />
 
     <com.android.dialer.widget.LockableViewPager
         android:id="@+id/incall_pager"
         android:layout_width="match_parent"
-        android:layout_height="124dp"
-        android:paddingTop="24dp"
+        android:layout_height="@dimen/incall_tools_pager_height"
         android:layout_above="@+id/incall_paginator"
         android:layout_centerHorizontal="true"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:elevation="2dp" />
 
     <com.android.incallui.incall.impl.InCallPaginator
@@ -111,46 +171,36 @@
         android:layout_above="@+id/incall_end_call"
         android:layout_centerHorizontal="true"
         android:elevation="2dp"
-        android:visibility="gone"/>
+        android:visibility="gone" />
 
     <ImageButton
         android:id="@+id/incall_end_call"
         style="@style/Incall.Button.End"
+        android:layout_width="70dp"
+        android:layout_height="70dp"
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
-        android:layout_marginTop="32dp"
-        android:layout_marginBottom="32dp"
-        android:elevation="2dp"
-        android:contentDescription="@string/incall_content_description_end_call"/>
+        android:layout_marginTop="20dp"
+        android:layout_marginBottom="24dp"
+        android:contentDescription="@string/incall_content_description_end_call"
+        android:elevation="6dp" />
 
     <!-- Dialpad Container -->
     <FrameLayout
         android:id="@+id/incall_dialpad_container"
         style="@style/DialpadContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/incall_dialpad_height"
         android:layout_alignParentBottom="true"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:elevation="5dp"
-        tools:visibility="gone"/>
-
-    <FrameLayout
-        android:id="@+id/more_options_container"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_marginBottom="-80dp"
-        android:paddingBottom="80dp"
-        android:background="@drawable/incall_bottom_panel_bg"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight"
-        android:elevation="6dp"
-        android:visibility="gone"/>
+        android:elevation="4dp"
+        tools:visibility="gone" />
   </RelativeLayout>
 
   <FrameLayout
       android:id="@id/incall_on_hold_banner"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_gravity="top"/>
+      android:layout_gravity="top" />
 </FrameLayout>

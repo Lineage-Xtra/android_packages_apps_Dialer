@@ -56,6 +56,7 @@ import com.android.dialer.searchfragment.common.SearchScope;
 import com.android.dialer.searchfragment.list.NewSearchFragment;
 import com.android.dialer.searchfragment.list.NewSearchFragment.SearchFragmentListener;
 import com.android.dialer.smartdial.util.SmartDialNameMatcher;
+import com.android.dialer.telecom.TelecomUtil;
 import com.android.dialer.util.DialerUtils;
 import com.android.dialer.util.TransactionSafeActivity;
 
@@ -84,6 +85,7 @@ public class MainSearchController implements SearchBarListener {
   private static final String KEY_IS_FAB_HIDDEN = "is_fab_hidden";
   private static final String KEY_IS_TOOLBAR_EXPANDED = "is_toolbar_expanded";
   private static final String KEY_IS_TOOLBAR_SLIDE_UP = "is_toolbar_slide_up";
+  private static final String KEY_ADD_CALL_MODE = "add_call_mode";
 
   private static final String DIALPAD_FRAGMENT_TAG = "dialpad_fragment_tag";
   private static final String SEARCH_FRAGMENT_TAG = "search_fragment_tag";
@@ -107,6 +109,7 @@ public class MainSearchController implements SearchBarListener {
   private boolean callPlacedFromSearch;
   private boolean requestingPermission;
   private boolean isOpeningDialpad;
+  private boolean addCallMode;
 
   private DialpadFragment dialpadFragment;
   private NewSearchFragment searchFragment;
@@ -148,9 +151,19 @@ public class MainSearchController implements SearchBarListener {
     activity.getOnBackPressedDispatcher().addCallback(activity, backPressedCallback);
   }
 
+  public void setAddCallMode(boolean addCallMode) {
+    this.addCallMode = addCallMode;
+  }
+
   /** Should be called if we're showing the dialpad because of a new ACTION_DIAL intent. */
   public void showDialpadFromNewIntent() {
+    showDialpadFromNewIntent(false);
+  }
+
+  /** Should be called when showing dialpad from ACTION_DIAL or InCall Add Call. */
+  public void showDialpadFromNewIntent(boolean isAddCall) {
     LogUtil.enterBlock("MainSearchController.showDialpadFromNewIntent");
+    this.addCallMode = isAddCall;
     if (isDialpadVisible()) {
       // One scenario where this can happen is if the user has the dialpad open when the receive a
       // call and press add call in the in call ui which calls this method.
@@ -158,6 +171,14 @@ public class MainSearchController implements SearchBarListener {
 
       // Mark started from new intent in case there is a phone number in the intent
       dialpadFragment.setStartedFromNewIntent(true);
+      if (isAddCall) {
+        dialpadFragment.clearDialpad();
+        if (searchFragment != null) {
+          searchFragment.setDialpadOpen(true);
+          searchFragment.setRawNumber("");
+          searchFragment.setQuery("", CallInitiationType.Type.REGULAR_SEARCH);
+        }
+      }
       return;
     }
     showDialpad(/* animate=*/ false, /* fromNewIntent=*/ true);
@@ -203,11 +224,21 @@ public class MainSearchController implements SearchBarListener {
       dialpadFragment = new DialpadFragment();
       dialpadFragment.setStartedFromNewIntent(fromNewIntent);
       transaction.add(R.id.dialpad_fragment_container, dialpadFragment, DIALPAD_FRAGMENT_TAG);
-      searchFragment.setQuery("", CallInitiationType.Type.DIALPAD);
+      searchFragment.setQuery(
+          "",
+          addCallMode ? CallInitiationType.Type.REGULAR_SEARCH : CallInitiationType.Type.DIALPAD);
     } else {
       dialpadFragment.setStartedFromNewIntent(fromNewIntent);
+      if (addCallMode) {
+        dialpadFragment.clearDialpad();
+      }
       transaction.show(dialpadFragment);
-      searchFragment.setQuery(dialpadFragment.getQuery(), CallInitiationType.Type.DIALPAD);
+      String existingQuery = addCallMode ? "" : dialpadFragment.getQuery();
+      CallInitiationType.Type initType =
+          (addCallMode && TextUtils.isEmpty(existingQuery))
+              ? CallInitiationType.Type.REGULAR_SEARCH
+              : CallInitiationType.Type.DIALPAD;
+      searchFragment.setQuery(existingQuery, initType);
     }
     transaction.commit();
 
@@ -307,6 +338,10 @@ public class MainSearchController implements SearchBarListener {
       LogUtil.i("MainSearchController.onBackPressed", "Keyboard is visible");
       closeKeyboard();
       return true;
+    } else if (addCallMode) {
+      LogUtil.i("MainSearchController.onBackPressed", "Returning from add call to in-call UI");
+      returnToInCallScreen();
+      return true;
     } else if (isDialpadVisible() && !TextUtils.isEmpty(dialpadFragment.getQuery())) {
       LogUtil.i("MainSearchController.onBackPressed", "Dialpad visible with query");
       hideDialpad(/* animate=*/ true);
@@ -320,9 +355,16 @@ public class MainSearchController implements SearchBarListener {
     }
   }
 
+  private void returnToInCallScreen() {
+    addCallMode = false;
+    closeSearch(false);
+    TelecomUtil.showInCallScreen(activity, false /* showDialpad */);
+  }
+
   /** Calls {@link #hideDialpad(boolean)}, removes the search fragment and clears the dialpad. */
   private void closeSearch(boolean animate) {
     LogUtil.enterBlock("MainSearchController.closeSearch");
+    addCallMode = false;
     if (searchFragment == null) {
       LogUtil.e("MainSearchController.closeSearch", "Search fragment is null.");
       return;
@@ -440,6 +482,10 @@ public class MainSearchController implements SearchBarListener {
   @Override
   public void onSearchBackButtonClicked() {
     LogUtil.enterBlock("MainSearchController.onSearchBackButtonClicked");
+    if (addCallMode) {
+      returnToInCallScreen();
+      return;
+    }
     closeSearch(true);
   }
 
@@ -469,7 +515,11 @@ public class MainSearchController implements SearchBarListener {
     String normalizedQuery = SmartDialNameMatcher.normalizeNumber(/* context = */ activity, query);
     if (searchFragment != null) {
       searchFragment.setRawNumber(query);
-      searchFragment.setQuery(normalizedQuery, CallInitiationType.Type.DIALPAD);
+      if (addCallMode && TextUtils.isEmpty(normalizedQuery)) {
+        searchFragment.setQuery("", CallInitiationType.Type.REGULAR_SEARCH);
+      } else {
+        searchFragment.setQuery(normalizedQuery, CallInitiationType.Type.DIALPAD);
+      }
     }
     dialpadFragment.process_quote_emergency_unquote(normalizedQuery);
   }
@@ -529,6 +579,7 @@ public class MainSearchController implements SearchBarListener {
 
   @Override
   public void onCallPlacedFromSearch() {
+    addCallMode = false;
     closeSearchOnPause = true;
     callPlacedFromSearch = true;
   }
@@ -557,9 +608,11 @@ public class MainSearchController implements SearchBarListener {
     bundle.putBoolean(KEY_IS_FAB_HIDDEN, !fab.isShown());
     bundle.putBoolean(KEY_IS_TOOLBAR_EXPANDED, toolbar.isExpanded());
     bundle.putBoolean(KEY_IS_TOOLBAR_SLIDE_UP, toolbar.isSlideUp());
+    bundle.putBoolean(KEY_ADD_CALL_MODE, addCallMode);
   }
 
   public void onRestoreInstanceState(Bundle savedInstanceState) {
+    addCallMode = savedInstanceState.getBoolean(KEY_ADD_CALL_MODE, false);
     if (savedInstanceState.getBoolean(KEY_IS_FAB_HIDDEN, false)) {
       fab.hide();
     }

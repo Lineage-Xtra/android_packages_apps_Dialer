@@ -16,5 +16,6 @@
   -->
 
 <resources>
-  <dimen name="incall_avatar_size">88dp</dimen>
+  <dimen name="incall_avatar_size">104dp</dimen>
+  <dimen name="incall_tools_pager_height">228dp</dimen>
 </resources>

@@ -398,7 +398,9 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
     if (isDialOrAddCallIntent(intent)) {
       LogUtil.i("OldMainActivityPeer.onHandleIntent", "Dial or add call intent");
       // Dialpad will grab the intent and populate the number
-      searchController.showDialpadFromNewIntent();
+      searchController.showDialpadFromNewIntent(DialpadFragment.isAddCallMode(intent));
+    } else {
+      searchController.setAddCallMode(false);
     }
 
     if (intent.getBooleanExtra(MainComponent.EXTRA_CLEAR_NEW_VOICEMAILS, false)) {

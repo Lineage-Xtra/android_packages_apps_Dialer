@@ -185,8 +185,10 @@ public final class NewSearchFragment extends Fragment
     emptyContentView = view.findViewById(R.id.empty_view);
     recyclerView = view.findViewById(R.id.recycler_view);
     recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+    recyclerView.setClipToPadding(false);
     recyclerView.setOnTouchListener(this);
     recyclerView.setAdapter(adapter);
+    updateRecyclerBottomPadding();
 
     if (!PermissionsUtil.hasContactsReadPermissions(getContext())) {
       emptyContentView.setDescription(R.string.new_permission_no_search);
@@ -229,7 +231,11 @@ public final class NewSearchFragment extends Fragment
     LogUtil.i("NewSearchFragment.onCreateLoader", "loading cursor: " + id);
     if (id == CONTACTS_LOADER_ID) {
       return new SearchContactsCursorLoader(
-          getContext(), query, isRegularSearch(), searchScope == SearchScope.BIRTHDAYS);
+          getContext(),
+          query,
+          isRegularSearch(),
+          searchScope == SearchScope.BIRTHDAYS,
+          dialpadOpen && isRegularSearch());
     } else if (id == NEARBY_PLACES_LOADER_ID) {
       // Directories represent contact data sources on the device, but since nearby places aren't
       // stored on the device, they don't have a directory ID. We pass the list of all existing IDs
@@ -291,9 +297,23 @@ public final class NewSearchFragment extends Fragment
 
   public void setDialpadOpen(boolean dialpadOpen) {
     this.dialpadOpen = dialpadOpen;
+    updateRecyclerBottomPadding();
     if (adapter != null) {
       adapter.setSearchActions(getActions());
     }
+  }
+
+  private void updateRecyclerBottomPadding() {
+    if (recyclerView == null || getContext() == null) {
+      return;
+    }
+    int bottomPadding =
+        dialpadOpen ? Math.round(420f * getResources().getDisplayMetrics().density) : 0;
+    recyclerView.setPaddingRelative(
+        recyclerView.getPaddingStart(),
+        recyclerView.getPaddingTop(),
+        recyclerView.getPaddingEnd(),
+        bottomPadding);
   }
 
   public void setRawNumber(String rawNumber) {
@@ -420,6 +440,10 @@ public final class NewSearchFragment extends Fragment
   private void loadCp2ContactsCursor() {
     // Cancel existing load if one exists.
     ThreadUtil.getUiThreadHandler().removeCallbacks(loaderCp2ContactsRunnable);
+    if (dialpadOpen && TextUtils.isEmpty(query) && getHost() != null) {
+      LoaderManager.getInstance(this).restartLoader(CONTACTS_LOADER_ID, null, this);
+      return;
+    }
     ThreadUtil.getUiThreadHandler()
         .postDelayed(loaderCp2ContactsRunnable, NETWORK_SEARCH_DELAY_MILLIS);
   }

@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2016 The Android Open Source Project
- * Copyright (C) 2023 The LineageOS Project
+ * Copyright (C) 2023-2026 The LineageOS Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,38 +17,60 @@
 
 package com.android.incallui.incall.impl;
 
-import android.content.Context;
 import android.os.Bundle;
-import android.util.ArraySet;
-import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
-import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.dialer.R;
 import com.android.dialer.common.Assert;
 import com.android.dialer.common.FragmentUtils;
 import com.android.incallui.incall.protocol.InCallButtonIds;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Fragment for the in call buttons (mute, speaker, ect.). */
+/** Fragment for the horizontally scrollable in-call tools container (3x2 pages). */
 public class InCallButtonGridFragment extends Fragment {
 
-  // Updated to 4 buttons in a single row
-  private static final int BUTTON_COUNT = 4;
-  private static final int BUTTONS_PER_ROW = 4;
+  private static final int BUTTONS_PER_PAGE = 6;
 
-  private final CheckableLabeledButton[] buttons = new CheckableLabeledButton[BUTTON_COUNT];
+  private static final int[] BUTTON_PRIORITY_ORDER = {
+    InCallButtonIds.BUTTON_MUTE,
+    InCallButtonIds.BUTTON_DIALPAD,
+    InCallButtonIds.BUTTON_AUDIO,
+    InCallButtonIds.BUTTON_ADD_CALL,
+    InCallButtonIds.BUTTON_HOLD,
+    InCallButtonIds.BUTTON_SWAP,
+    InCallButtonIds.BUTTON_UPGRADE_TO_VIDEO,
+    InCallButtonIds.BUTTON_RECORD_CALL,
+    InCallButtonIds.BUTTON_MERGE,
+    InCallButtonIds.BUTTON_MANAGE_VOICE_CONFERENCE,
+    InCallButtonIds.BUTTON_SWITCH_TO_SECONDARY,
+    InCallButtonIds.BUTTON_SWAP_SIM,
+    InCallButtonIds.BUTTON_UPGRADE_TO_RTT,
+  };
+
   private OnButtonGridCreatedListener buttonGridListener;
-
-  private OnBackPressedCallback moreMenuBackCallback;
+  private RecyclerView toolsPager;
+  private LinearLayoutManager layoutManager;
+  private LinearLayout pageIndicatorLayout;
+  private ToolsPagerAdapter pagerAdapter;
+  private int currentPage = 0;
+  private boolean dialpadShowing = false;
 
   public static Fragment newInstance() {
     return new InCallButtonGridFragment();
@@ -59,14 +81,6 @@ public class InCallButtonGridFragment extends Fragment {
     super.onCreate(bundle);
     buttonGridListener = FragmentUtils.getParent(this, OnButtonGridCreatedListener.class);
     Assert.isNotNull(buttonGridListener);
-
-    moreMenuBackCallback = new OnBackPressedCallback(false) {
-        @Override
-        public void handleOnBackPressed() {
-            hideMoreMenu();
-        }
-    };
-    requireActivity().getOnBackPressedDispatcher().addCallback(this, moreMenuBackCallback);
   }
 
   @Nullable
@@ -74,135 +88,37 @@ public class InCallButtonGridFragment extends Fragment {
   public View onCreateView(
       LayoutInflater inflater, @Nullable ViewGroup parent, @Nullable Bundle bundle) {
     View view = inflater.inflate(R.layout.incall_button_grid, parent, false);
+    toolsPager = view.findViewById(R.id.incall_tools_pager);
+    pageIndicatorLayout = view.findViewById(R.id.incall_tools_page_indicator);
 
-    buttons[0] = ((CheckableLabeledButton) view.findViewById(R.id.incall_first_button));
-    buttons[1] = ((CheckableLabeledButton) view.findViewById(R.id.incall_second_button));
-    buttons[2] = ((CheckableLabeledButton) view.findViewById(R.id.incall_third_button));
-    buttons[3] = ((CheckableLabeledButton) view.findViewById(R.id.incall_fourth_button));
+    layoutManager =
+        new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false);
+    toolsPager.setLayoutManager(layoutManager);
 
-    buttons[3].setVisibility(View.INVISIBLE);
+    PagerSnapHelper snapHelper = new PagerSnapHelper();
+    snapHelper.attachToRecyclerView(toolsPager);
 
-    try {
-        for (int i = 0; i < buttons[3].getChildCount(); i++) {
-            View child = buttons[3].getChildAt(i);
-            if (child instanceof android.widget.ImageView) {
-                ((android.widget.ImageView) child).setImageResource(R.drawable.quantum_ic_more_vert_vd_theme_24);
-                break;
+    pagerAdapter = new ToolsPagerAdapter();
+    toolsPager.setAdapter(pagerAdapter);
+
+    toolsPager.addOnScrollListener(
+        new RecyclerView.OnScrollListener() {
+          @Override
+          public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+            if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+              View snapView = snapHelper.findSnapView(layoutManager);
+              if (snapView != null) {
+                int pos = layoutManager.getPosition(snapView);
+                if (pos != RecyclerView.NO_POSITION && pos != currentPage) {
+                  currentPage = pos;
+                  updatePageIndicators();
+                }
+              }
             }
-        }
-    } catch (Exception e) {
-        e.printStackTrace();
-    }
-
-    // Hardcode the 4th button to trigger the custom animated menu
-    buttons[3].setOnClickListener(new View.OnClickListener() {
-        @Override
-        public void onClick(View v) {
-            showMoreMenu();
-        }
-    });
+          }
+        });
 
     return view;
-  }
-
-  private void showMoreMenu() {
-      FrameLayout container = getActivity().findViewById(R.id.more_options_container);
-      if (container == null) return;
-
-      if (container.getChildCount() == 0) {
-
-          Context themeContext = new ContextThemeWrapper(getContext(), android.R.style.Theme_DeviceDefault_DayNight);
-          View menu = LayoutInflater.from(themeContext).inflate(R.layout.more_options_menu, container, false);
-
-          menu.findViewById(R.id.menu_close).setOnClickListener(v -> hideMoreMenu());
-
-          menu.findViewById(R.id.option_add_call).setOnClickListener(v -> {
-              triggerButtonController(InCallButtonIds.BUTTON_ADD_CALL);
-              hideMoreMenu();
-          });
-
-          menu.findViewById(R.id.option_hold).setOnClickListener(v -> {
-              triggerButtonController(InCallButtonIds.BUTTON_HOLD);
-              hideMoreMenu();
-          });
-
-          menu.findViewById(R.id.option_record).setOnClickListener(v -> {
-              triggerButtonController(InCallButtonIds.BUTTON_RECORD_CALL);
-              hideMoreMenu();
-          });
-
-          menu.findViewById(R.id.option_video_call).setOnClickListener(v -> {
-              triggerButtonController(InCallButtonIds.BUTTON_UPGRADE_TO_VIDEO);
-              hideMoreMenu();
-          });
-
-          container.addView(menu);
-      }
-
-      updateMoreMenuStates();
-
-      container.setVisibility(View.VISIBLE);
-      container.setTranslationY(800f);
-      container.animate().translationY(0f).setDuration(250).start();
-
-      moreMenuBackCallback.setEnabled(true);
-  }
-
-  private void hideMoreMenu() {
-      FrameLayout container = getActivity().findViewById(R.id.more_options_container);
-      if (container != null && container.getVisibility() == View.VISIBLE) {
-          container.animate().translationY(container.getHeight()).setDuration(250).withEndAction(() -> {
-              container.setVisibility(View.GONE);
-              moreMenuBackCallback.setEnabled(false);
-          }).start();
-      }
-  }
-
-  private void updateMoreMenuStates() {
-      if (getActivity() == null) return;
-      FrameLayout container = getActivity().findViewById(R.id.more_options_container);
-
-      if (container != null && container.getChildCount() > 0) {
-          View menu = container.getChildAt(0);
-          updateMenuOptionState(menu.findViewById(R.id.option_add_call), InCallButtonIds.BUTTON_ADD_CALL);
-          updateMenuOptionState(menu.findViewById(R.id.option_hold), InCallButtonIds.BUTTON_HOLD);
-          updateMenuOptionState(menu.findViewById(R.id.option_record), InCallButtonIds.BUTTON_RECORD_CALL);
-          updateMenuOptionState(menu.findViewById(R.id.option_video_call), InCallButtonIds.BUTTON_UPGRADE_TO_VIDEO);
-      }
-  }
-
-  private void updateMenuOptionState(View optionView, @InCallButtonIds int buttonId) {
-      if (optionView == null || buttonGridListener == null) return;
-
-      ButtonController controller = buttonGridListener.getButtonController(buttonId);
-      if (controller != null) {
-          boolean isEnabled = controller.isEnabled() && controller.isAllowed();
-          optionView.setEnabled(isEnabled);
-          optionView.setAlpha(isEnabled ? 1.0f : 0.4f);
-      } else {
-          optionView.setEnabled(false);
-          optionView.setAlpha(0.4f);
-      }
-  }
-
-  /**
-   * Safe helper method to grab an existing AOSP dynamic button controller,
-   * cast it, and programmatically simulate a physical button press action.
-   */
-  private void triggerButtonController(@InCallButtonIds int buttonId) {
-    if (buttonGridListener != null) {
-      ButtonController controller = buttonGridListener.getButtonController(buttonId);
-      if (controller != null) {
-          // Create a dummy button, let the controller attach its listener to it,
-          // perform the click to trigger the native dialer action, and unbind.
-          CheckableLabeledButton dummyButton = new CheckableLabeledButton(getContext());
-          controller.setButton(dummyButton);
-          dummyButton.performClick();
-
-          // Clean up to prevent memory leaks or ghost states
-          controller.setButton(null);
-      }
-    }
   }
 
   @Override
@@ -213,16 +129,17 @@ public class InCallButtonGridFragment extends Fragment {
 
   @Override
   public void onDestroyView() {
+    if (pagerAdapter != null) {
+      pagerAdapter.unbindAll();
+    }
     super.onDestroyView();
     buttonGridListener.onButtonGridDestroyed();
   }
 
   public void onInCallScreenDialpadVisibilityChange(boolean isShowing) {
-    for (CheckableLabeledButton button : buttons) {
-      button.setImportantForAccessibility(
-          isShowing
-              ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-              : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    dialpadShowing = isShowing;
+    if (pagerAdapter != null) {
+      pagerAdapter.updateAccessibilityForDialpad();
     }
   }
 
@@ -231,54 +148,211 @@ public class InCallButtonGridFragment extends Fragment {
       @Nullable ButtonChooser buttonChooser,
       int voiceNetworkType,
       int phoneType) {
-    Set<Integer> allowedButtons = new ArraySet<>();
-    Set<Integer> disabledButtons = new ArraySet<>();
+    if (pagerAdapter == null || buttonGridListener == null) {
+      return 0;
+    }
+
+    Map<Integer, ButtonController> allowedById = new HashMap<>();
     for (ButtonController controller : buttonControllers) {
       if (controller.isAllowed()) {
-        allowedButtons.add(controller.getInCallButtonId());
-        if (!controller.isEnabled()) {
-          disabledButtons.add(controller.getInCallButtonId());
-        }
+        allowedById.put(controller.getInCallButtonId(), controller);
       }
     }
 
+    // Build ordered list of all allowed buttons: fixed priority first, then any extras.
+    Set<Integer> orderedIds = new LinkedHashSet<>();
+    for (int id : BUTTON_PRIORITY_ORDER) {
+      if (allowedById.containsKey(id)) {
+        orderedIds.add(id);
+      }
+    }
     for (ButtonController controller : buttonControllers) {
-      controller.setButton(null);
-    }
-
-    if (buttonChooser == null) {
-      buttonChooser =
-          ButtonChooserFactory.newButtonChooser(voiceNetworkType, false, phoneType);
-    }
-
-    int numVisibleButtons = getResources().getInteger(R.integer.incall_num_rows) * BUTTONS_PER_ROW;
-    List<Integer> buttonsToPlace =
-        buttonChooser.getButtonPlacement(numVisibleButtons, allowedButtons, disabledButtons);
-
-    // Limit dynamic placement to the first 3 buttons. 4th is reserved for "More".
-    for (int i = 0; i < 3; ++i) {
-      if (i >= buttonsToPlace.size()) {
-        buttons[i].setVisibility(View.INVISIBLE);
-        continue;
+      if (controller.isAllowed()) {
+        orderedIds.add(controller.getInCallButtonId());
       }
-      @InCallButtonIds int button = buttonsToPlace.get(i);
-      buttonGridListener.getButtonController(button).setButton(buttons[i]);
     }
 
-    if (buttonsToPlace.size() > 0) {
-        buttons[3].setVisibility(View.VISIBLE);
-    } else {
-        buttons[3].setVisibility(View.INVISIBLE);
+    List<Integer> orderedList = new ArrayList<>(orderedIds);
+    List<List<Integer>> pages = new ArrayList<>();
+    for (int i = 0; i < orderedList.size(); i += BUTTONS_PER_PAGE) {
+      int end = Math.min(i + BUTTONS_PER_PAGE, orderedList.size());
+      pages.add(new ArrayList<>(orderedList.subList(i, end)));
     }
 
-    updateMoreMenuStates();
+    pagerAdapter.updatePages(pages, allowedById);
+    if (currentPage >= pages.size()) {
+      currentPage = Math.max(0, pages.size() - 1);
+      toolsPager.scrollToPosition(currentPage);
+    }
+    updatePageIndicators();
 
-    return numVisibleButtons;
+    return orderedList.size();
+  }
+
+  private void updatePageIndicators() {
+    if (pageIndicatorLayout == null || pagerAdapter == null || getContext() == null) {
+      return;
+    }
+    int pageCount = pagerAdapter.getItemCount();
+    if (pageCount <= 1) {
+      pageIndicatorLayout.setVisibility(View.GONE);
+      pageIndicatorLayout.removeAllViews();
+      return;
+    }
+
+    pageIndicatorLayout.setVisibility(View.VISIBLE);
+    pageIndicatorLayout.removeAllViews();
+
+    float density = getResources().getDisplayMetrics().density;
+    int dotSize = Math.round(5f * density);
+    int activeWidth = Math.round(14f * density);
+    int spacing = Math.round(6f * density);
+
+    for (int i = 0; i < pageCount; i++) {
+      View dot = new View(getContext());
+      boolean isActive = (i == currentPage);
+      LinearLayout.LayoutParams lp =
+          new LinearLayout.LayoutParams(isActive ? activeWidth : dotSize, dotSize);
+      lp.setMarginEnd(i == pageCount - 1 ? 0 : spacing);
+      dot.setLayoutParams(lp);
+      dot.setBackgroundResource(
+          isActive ? R.drawable.incall_page_dot_active : R.drawable.incall_page_dot_inactive);
+      pageIndicatorLayout.addView(dot);
+    }
+  }
+
+  private final class ToolsPagerAdapter extends RecyclerView.Adapter<PageViewHolder> {
+
+    private List<List<Integer>> pages = Collections.emptyList();
+    private Map<Integer, ButtonController> controllersById = Collections.emptyMap();
+    private final Set<PageViewHolder> attachedHolders = new LinkedHashSet<>();
+
+    void updatePages(List<List<Integer>> newPages, Map<Integer, ButtonController> newControllers) {
+      this.controllersById = newControllers;
+      if (this.pages.equals(newPages)) {
+        for (PageViewHolder holder : attachedHolders) {
+          int pos = holder.getBindingAdapterPosition();
+          if (pos != RecyclerView.NO_POSITION && pos < this.pages.size()) {
+            bindPage(holder, pos);
+          }
+        }
+        return;
+      }
+
+      unbindAll();
+      this.pages = newPages;
+      notifyDataSetChanged();
+    }
+
+    void unbindAll() {
+      for (PageViewHolder holder : attachedHolders) {
+        holder.unbindControllers();
+      }
+    }
+
+    void updateAccessibilityForDialpad() {
+      for (PageViewHolder holder : attachedHolders) {
+        holder.updateAccessibility(dialpadShowing);
+      }
+    }
+
+    @NonNull
+    @Override
+    public PageViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+      View view =
+          LayoutInflater.from(parent.getContext())
+              .inflate(R.layout.incall_tools_page, parent, false);
+      return new PageViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull PageViewHolder holder, int position) {
+      attachedHolders.add(holder);
+      bindPage(holder, position);
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull PageViewHolder holder) {
+      super.onViewAttachedToWindow(holder);
+      attachedHolders.add(holder);
+    }
+
+    @Override
+    public void onViewDetachedFromWindow(@NonNull PageViewHolder holder) {
+      attachedHolders.remove(holder);
+      super.onViewDetachedFromWindow(holder);
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull PageViewHolder holder) {
+      attachedHolders.remove(holder);
+      holder.unbindControllers();
+      super.onViewRecycled(holder);
+    }
+
+    @Override
+    public int getItemCount() {
+      return pages.size();
+    }
+
+    private void bindPage(PageViewHolder holder, int position) {
+      holder.unbindControllers();
+      List<Integer> pageIds = pages.get(position);
+      for (int i = 0; i < BUTTONS_PER_PAGE; i++) {
+        CheckableLabeledButton slot = holder.slots[i];
+        if (i < pageIds.size()) {
+          ButtonController controller = controllersById.get(pageIds.get(i));
+          if (controller != null) {
+            controller.setButton(slot);
+            holder.boundControllers.add(controller);
+            continue;
+          }
+        }
+        slot.setOnCheckedChangeListener(null);
+        slot.setOnClickListener(null);
+        slot.setVisibility(View.INVISIBLE);
+      }
+      holder.updateAccessibility(dialpadShowing);
+    }
+  }
+
+  private static final class PageViewHolder extends RecyclerView.ViewHolder {
+
+    final CheckableLabeledButton[] slots = new CheckableLabeledButton[BUTTONS_PER_PAGE];
+    final List<ButtonController> boundControllers = new ArrayList<>();
+
+    PageViewHolder(@NonNull View itemView) {
+      super(itemView);
+      slots[0] = itemView.findViewById(R.id.incall_tool_slot_0);
+      slots[1] = itemView.findViewById(R.id.incall_tool_slot_1);
+      slots[2] = itemView.findViewById(R.id.incall_tool_slot_2);
+      slots[3] = itemView.findViewById(R.id.incall_tool_slot_3);
+      slots[4] = itemView.findViewById(R.id.incall_tool_slot_4);
+      slots[5] = itemView.findViewById(R.id.incall_tool_slot_5);
+    }
+
+    void unbindControllers() {
+      for (ButtonController controller : boundControllers) {
+        controller.setButton(null);
+      }
+      boundControllers.clear();
+    }
+
+    void updateAccessibility(boolean dialpadShowing) {
+      int mode =
+          dialpadShowing
+              ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+              : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+      for (CheckableLabeledButton slot : slots) {
+        slot.setImportantForAccessibility(mode);
+      }
+    }
   }
 
   /** Interface to let the listener know the status of the button grid. */
   public interface OnButtonGridCreatedListener {
     void onButtonGridCreated(InCallButtonGridFragment inCallButtonGridFragment);
+
     void onButtonGridDestroyed();
 
     ButtonController getButtonController(@InCallButtonIds int id);

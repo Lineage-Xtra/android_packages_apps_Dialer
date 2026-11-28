@@ -17,19 +17,23 @@
 
 package com.android.incallui.incall.impl;
 
-import android.animation.AnimatorInflater;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.PorterDuff.Mode;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.text.TextUtils.TruncateAt;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.SoundEffectConstants;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Checkable;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -38,7 +42,6 @@ import android.widget.TextView;
 import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.StringRes;
-import androidx.core.content.res.ResourcesCompat;
 
 import com.android.dialer.R;
 
@@ -47,6 +50,9 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
 
   private static final int[] CHECKED_STATE_SET = {android.R.attr.state_checked};
   private static final float DISABLED_STATE_OPACITY = .3f;
+  private static final int UNCHECKED_BG_COLOR = 0x26FFFFFF;
+  private static final int CHECKED_BG_COLOR = Color.WHITE;
+  private static final int RIPPLE_COLOR = 0x40FFFFFF;
   private boolean broadcasting;
   private boolean isChecked;
   private OnCheckedChangeListener onCheckedChangeListener;
@@ -54,8 +60,14 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
   @DrawableRes
   private int iconResource = 0;
   private TextView labelView;
-  private Drawable background;
-  private Drawable backgroundMore;
+  private GradientDrawable bgFillDrawable;
+  private GradientDrawable bgMaskDrawable;
+  private RippleDrawable bgRippleDrawable;
+  private float circleCornerRadius;
+  private float squircleCornerRadius;
+  private float morphFraction;
+  private ValueAnimator morphAnimator;
+  private final ArgbEvaluator argbEvaluator = new ArgbEvaluator();
 
   public CheckableLabeledButton(Context context, AttributeSet attrs) {
     super(context, attrs);
@@ -73,11 +85,6 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
     CharSequence labelText;
     boolean enabled;
 
-    backgroundMore = ResourcesCompat.getDrawable(getResources(),
-            R.drawable.incall_button_background_more, context.getTheme());
-    background = ResourcesCompat.getDrawable(getResources(),
-            R.drawable.incall_button_background, context.getTheme());
-
     TypedArray typedArray =
         context.obtainStyledAttributes(attrs, R.styleable.CheckableLabeledButton);
     icon = typedArray.getDrawable(R.styleable.CheckableLabeledButton_incall_icon);
@@ -92,7 +99,22 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
     int imageSize = getResources().getDimensionPixelSize(R.dimen.incall_labeled_button_icon_size);
     int iconPadding = (iconSize - imageSize) / 2;
 
-    iconView = new ImageView(context, null, android.R.style.Widget_Material_Button_Colored);
+    float density = getResources().getDisplayMetrics().density;
+    circleCornerRadius = iconSize / 2f;
+    squircleCornerRadius = 18f * density;
+
+    bgFillDrawable = new GradientDrawable();
+    bgFillDrawable.setShape(GradientDrawable.RECTANGLE);
+    bgMaskDrawable = new GradientDrawable();
+    bgMaskDrawable.setShape(GradientDrawable.RECTANGLE);
+    bgMaskDrawable.setColor(Color.WHITE);
+    applyMorphFraction(0f);
+
+    bgRippleDrawable =
+        new RippleDrawable(
+            ColorStateList.valueOf(RIPPLE_COLOR), bgFillDrawable, bgMaskDrawable);
+
+    iconView = new ImageView(context);
     LayoutParams iconParams = generateDefaultLayoutParams();
     iconParams.width = iconSize;
     iconParams.height = iconSize;
@@ -103,12 +125,10 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
     iconView.setImageTintList(
         getResources().getColorStateList(R.color.incall_button_icon, context.getTheme()));
 
-    iconView.setBackground(
-        getResources().getDrawable(R.drawable.incall_button_background, context.getTheme()));
+    iconView.setBackground(bgRippleDrawable);
     iconView.setDuplicateParentStateEnabled(true);
-    iconView.setElevation(getResources().getDimension(R.dimen.incall_button_elevation));
-    iconView.setStateListAnimator(
-        AnimatorInflater.loadStateListAnimator(context, R.animator.incall_button_elevation));
+    iconView.setElevation(0f);
+    iconView.setStateListAnimator(null);
     addView(iconView);
 
     labelView = new TextView(context);
@@ -119,6 +139,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
         context.getResources().getDimensionPixelOffset(R.dimen.incall_button_label_margin);
     labelView.setLayoutParams(labelParams);
     labelView.setTextAppearance(R.style.Dialer_Incall_TextAppearance_Label);
+    labelView.setTextColor(0xEBFFFFFF);
     labelView.setText(labelText);
     labelView.setSingleLine();
     labelView.setMaxEms(9);
@@ -168,7 +189,7 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
 
   /** Shows or hides a little down arrow to indicate that the button will pop up a menu. */
   public void setShouldShowMoreIndicator(boolean shouldShow) {
-    iconView.setBackground(shouldShow ? backgroundMore : background);
+    // Unified ripple + corner-morphing background prevents checked/unchecked state glitches.
   }
 
   @Override
@@ -251,6 +272,50 @@ public class CheckableLabeledButton extends LinearLayout implements Checkable {
     }
     isChecked = checked;
     refreshDrawableState();
+    animateMorph(checked ? 1f : 0f, isAttachedToWindow());
+  }
+
+  private void animateMorph(float targetFraction, boolean animate) {
+    if (morphAnimator != null) {
+      morphAnimator.cancel();
+      morphAnimator = null;
+    }
+    if (!animate) {
+      applyMorphFraction(targetFraction);
+      return;
+    }
+    morphAnimator = ValueAnimator.ofFloat(morphFraction, targetFraction);
+    morphAnimator.setDuration(150);
+    morphAnimator.setInterpolator(new DecelerateInterpolator());
+    morphAnimator.addUpdateListener(
+        animation -> applyMorphFraction((float) animation.getAnimatedValue()));
+    morphAnimator.start();
+  }
+
+  private void applyMorphFraction(float fraction) {
+    morphFraction = fraction;
+    float radius =
+        circleCornerRadius + (squircleCornerRadius - circleCornerRadius) * fraction;
+    int bgColor = (int) argbEvaluator.evaluate(fraction, UNCHECKED_BG_COLOR, CHECKED_BG_COLOR);
+    if (bgFillDrawable != null) {
+      bgFillDrawable.setCornerRadius(radius);
+      bgFillDrawable.setColor(bgColor);
+    }
+    if (bgMaskDrawable != null) {
+      bgMaskDrawable.setCornerRadius(radius);
+    }
+    if (bgRippleDrawable != null) {
+      bgRippleDrawable.invalidateSelf();
+    }
+  }
+
+  @Override
+  protected void onDetachedFromWindow() {
+    if (morphAnimator != null) {
+      morphAnimator.cancel();
+      morphAnimator = null;
+    }
+    super.onDetachedFromWindow();
   }
 
   /**

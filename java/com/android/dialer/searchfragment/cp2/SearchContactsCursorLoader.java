@@ -59,14 +59,23 @@ public final class SearchContactsCursorLoader extends CursorLoader {
   /** @param query Contacts cursor will be filtered based on this query. */
   public SearchContactsCursorLoader(
       Context context, @Nullable String query, boolean isRegularSearch) {
-    this(context, query, isRegularSearch, false);
+    this(context, query, isRegularSearch, false, false);
   }
 
   public SearchContactsCursorLoader(
       Context context, @Nullable String query, boolean isRegularSearch, boolean birthdaysOnly) {
+    this(context, query, isRegularSearch, birthdaysOnly, false);
+  }
+
+  public SearchContactsCursorLoader(
+      Context context,
+      @Nullable String query,
+      boolean isRegularSearch,
+      boolean birthdaysOnly,
+      boolean showAllWhenEmpty) {
     super(
         context,
-        buildUri(query),
+        buildUri(query, showAllWhenEmpty),
         getProjection(context),
         getWhere(context),
         null,
@@ -98,7 +107,10 @@ public final class SearchContactsCursorLoader extends CursorLoader {
     return sortOrderPrimary ? Phone.SORT_KEY_PRIMARY : Phone.SORT_KEY_ALTERNATIVE;
   }
 
-  private static Uri buildUri(String query) {
+  private static Uri buildUri(String query, boolean showAllWhenEmpty) {
+    if (showAllWhenEmpty && TextUtils.isEmpty(query)) {
+      return Phone.CONTENT_URI;
+    }
     return Phone.CONTENT_FILTER_URI.buildUpon().appendPath(query).build();
   }
 

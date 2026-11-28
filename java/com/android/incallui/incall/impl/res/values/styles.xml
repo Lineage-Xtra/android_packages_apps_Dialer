@@ -21,6 +21,6 @@
   <color name="paginator_path">#66FFFFFF</color>
 
   <style name="DialpadContainer">
-    <item name="android:layout_alignParentTop">true</item>
+    <item name="android:layout_alignParentBottom">true</item>
   </style>
 </resources>

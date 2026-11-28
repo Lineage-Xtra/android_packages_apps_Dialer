@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:paddingStart="8dp"
+  android:paddingEnd="8dp">
+
+  <GridLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:alignmentMode="alignBounds"
+    android:columnCount="3"
+    android:orientation="horizontal"
+    android:rowCount="2"
+    android:useDefaultMargins="false">
+
+    <com.android.incallui.incall.impl.CheckableLabeledButton
+      android:id="@+id/incall_tool_slot_0"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_columnWeight="1"
+      android:layout_rowWeight="1"
+      android:gravity="center" />
+
+    <com.android.incallui.incall.impl.CheckableLabeledButton
+      android:id="@+id/incall_tool_slot_1"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_columnWeight="1"
+      android:layout_rowWeight="1"
+      android:gravity="center" />
+
+    <com.android.incallui.incall.impl.CheckableLabeledButton
+      android:id="@+id/incall_tool_slot_2"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_columnWeight="1"
+      android:layout_rowWeight="1"
+      android:gravity="center" />
+
+    <com.android.incallui.incall.impl.CheckableLabeledButton
+      android:id="@+id/incall_tool_slot_3"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_columnWeight="1"
+      android:layout_rowWeight="1"
+      android:gravity="center" />
+
+    <com.android.incallui.incall.impl.CheckableLabeledButton
+      android:id="@+id/incall_tool_slot_4"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_columnWeight="1"
+      android:layout_rowWeight="1"
+      android:gravity="center" />
+
+    <com.android.incallui.incall.impl.CheckableLabeledButton
+      android:id="@+id/incall_tool_slot_5"
+      android:layout_width="0dp"
+      android:layout_height="0dp"
+      android:layout_columnWeight="1"
+      android:layout_rowWeight="1"
+      android:gravity="center" />
+  </GridLayout>
+</FrameLayout>
