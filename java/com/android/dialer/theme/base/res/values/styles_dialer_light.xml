@@ -73,4 +73,24 @@
   <style name="Dialer.Settings.DropDownSpinnerStyle" parent="@android:style/Widget.Material.Spinner">
     <item name="android:popupBackground">@drawable/popup_background</item>
   </style>
+
+  <style name="Dialer.PopupMenu" parent="@style/Widget.AppCompat.PopupMenu">
+    <item name="android:popupBackground">@drawable/m3e_popup_menu_bg</item>
+    <item name="android:popupElevation">6dp</item>
+  </style>
+
+  <style name="Dialer.PopupMenu.Overflow" parent="@style/Widget.AppCompat.PopupMenu.Overflow">
+    <item name="android:popupBackground">@drawable/m3e_popup_menu_bg</item>
+    <item name="android:popupElevation">6dp</item>
+  </style>
+
+  <style name="Dialer.PopupMenu.Platform" parent="@android:style/Widget.Material.PopupMenu">
+    <item name="android:popupBackground">@drawable/m3e_popup_menu_bg</item>
+    <item name="android:popupElevation">6dp</item>
+  </style>
+
+  <style name="Dialer.PopupMenu.Platform.Overflow" parent="@android:style/Widget.Material.PopupMenu.Overflow">
+    <item name="android:popupBackground">@drawable/m3e_popup_menu_bg</item>
+    <item name="android:popupElevation">6dp</item>
+  </style>
 </resources>

@@ -74,6 +74,12 @@
     <item name="colorTextOnUnthemedDarkBackground">@android:color/system_neutral1_0</item>
     <item name="colorIconOnUnthemedDarkBackground">@android:color/system_neutral1_0</item>
     <item name="colorCallNotificationBackground">@android:color/system_accent2_200</item>
+
+    <item name="popupMenuStyle">@style/Dialer.PopupMenu</item>
+    <item name="actionOverflowMenuStyle">@style/Dialer.PopupMenu.Overflow</item>
+    <item name="android:popupMenuStyle">@style/Dialer.PopupMenu.Platform</item>
+    <item name="android:actionOverflowMenuStyle">@style/Dialer.PopupMenu.Platform.Overflow</item>
+    <item name="android:contextPopupMenuStyle">@style/Dialer.PopupMenu.Platform</item>
   </style>
 
   <!-- TODO(a bug): investigate making this style's parent Dialer.ThemeBase.NoActionBar -->

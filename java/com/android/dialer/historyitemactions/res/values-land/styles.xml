@@ -16,6 +16,7 @@
  -->
 <resources>
   <style name="HistoryItemBottomSheet.BottomSheetStyle" parent="Widget.Design.BottomSheet.Modal">
+    <item name="android:background">@drawable/m3e_bottom_sheet_bg</item>
     <item name="behavior_peekHeight">206dp</item>
   </style>
 </resources>
