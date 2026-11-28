@@ -18,13 +18,14 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.dialer.R;
-import com.android.dialer.contactphoto.ContactPhotoManager;
 import com.android.dialer.contactsfragment.ContactsFragment.OnContactSelectedListener;
-import com.android.dialer.lettertile.LetterTileDrawable;
+import com.android.dialer.glidephotomanager.GlidePhotoManagerComponent;
+import com.android.dialer.glidephotomanager.PhotoInfo;
 import com.android.dialer.util.DialerUtils;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /** Top section inside the Contacts sheet showing upcoming events, plus the Favorites carousel adapter. */
 final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
@@ -44,6 +45,27 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
       this.photoId = photoId;
       this.photoUri = photoUri;
     }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o) {
+        return true;
+      }
+      if (!(o instanceof FavoriteContactItem)) {
+        return false;
+      }
+      FavoriteContactItem other = (FavoriteContactItem) o;
+      return contactId == other.contactId
+          && photoId == other.photoId
+          && Objects.equals(contactUri, other.contactUri)
+          && Objects.equals(name, other.name)
+          && Objects.equals(photoUri, other.photoUri);
+    }
+
+    @Override
+    public int hashCode() {
+      return Objects.hash(contactId, contactUri, name, photoId, photoUri);
+    }
   }
 
   static final class UpcomingEventItem {
@@ -55,6 +77,25 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
       this.contactId = contactId;
       this.contactUri = contactUri;
       this.labelText = labelText;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o) {
+        return true;
+      }
+      if (!(o instanceof UpcomingEventItem)) {
+        return false;
+      }
+      UpcomingEventItem other = (UpcomingEventItem) o;
+      return contactId == other.contactId
+          && Objects.equals(contactUri, other.contactUri)
+          && Objects.equals(labelText, other.labelText);
+    }
+
+    @Override
+    public int hashCode() {
+      return Objects.hash(contactId, contactUri, labelText);
     }
   }
 
@@ -121,6 +162,9 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
     }
 
     void setItems(List<FavoriteContactItem> items) {
+      if (this.items.equals(items)) {
+        return;
+      }
       this.items = items;
       notifyDataSetChanged();
     }
@@ -146,14 +190,16 @@ final class ContactsTopSectionViewHolder extends RecyclerView.ViewHolder {
     public void onBindViewHolder(@NonNull FavHolder holder, int position) {
       FavoriteContactItem item = items.get(position);
       holder.name.setText(item.name);
-      ContactPhotoManager.getInstance(context)
-          .loadDialerThumbnailOrPhoto(
+      GlidePhotoManagerComponent.get(context)
+          .glidePhotoManager()
+          .loadQuickContactBadge(
               holder.photo,
-              item.contactUri,
-              item.photoId,
-              item.photoUri,
-              item.name,
-              LetterTileDrawable.TYPE_DEFAULT);
+              PhotoInfo.newBuilder()
+                  .setPhotoId(item.photoId)
+                  .setPhotoUri(item.photoUri != null ? item.photoUri.toString() : "")
+                  .setName(item.name)
+                  .setLookupUri(item.contactUri != null ? item.contactUri.toString() : "")
+                  .build());
       holder.itemView.setOnClickListener(
           v -> listener.onContactSelected(holder.photo, item.contactUri, item.contactId));
     }

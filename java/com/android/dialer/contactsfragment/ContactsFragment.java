@@ -57,6 +57,7 @@ import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.Favorite
 import com.android.dialer.contactsfragment.ContactsTopSectionViewHolder.UpcomingEventItem;
 import com.android.dialer.speeddial.loader.SpeedDialUiItem;
 import com.android.dialer.speeddial.loader.UiItemLoaderComponent;
+import com.android.dialer.storage.StorageComponent;
 import com.android.dialer.util.DialerUtils;
 import com.android.dialer.util.IntentUtil;
 import com.android.dialer.util.PermissionsUtil;
@@ -96,6 +97,7 @@ public class ContactsFragment extends Fragment
 
   private static final String EXTRA_HEADER = "extra_header";
   private static final String EXTRA_HAS_PHONE_NUMBERS = "extra_has_phone_numbers";
+  private static final String KEY_HAS_FAVORITES = "contacts_has_favorites";
 
   /**
    * Listen to broadcast events about permissions in order to be notified if the READ_CONTACTS
@@ -121,6 +123,7 @@ public class ContactsFragment extends Fragment
 
   private FastScroller fastScroller;
   private TextView anchoredHeader;
+  private View contactsAppBar;
   private RecyclerView favoritesRecycler;
   private FavoritesCarouselAdapter favoritesAdapter;
   private RecyclerView recyclerView;
@@ -132,6 +135,7 @@ public class ContactsFragment extends Fragment
   private @Header int header;
 
   private boolean hasPhoneNumbers;
+  private boolean skipNextResumeReload;
   private String query;
 
   /**
@@ -198,12 +202,28 @@ public class ContactsFragment extends Fragment
     anchoredHeader = view.findViewById(R.id.header);
     OnContactSelectedListener contactSelectedListener =
         FragmentUtils.getParent(this, OnContactSelectedListener.class);
+    contactsAppBar = view.findViewById(R.id.contacts_app_bar);
     favoritesRecycler = view.findViewById(R.id.contacts_favorites_recycler);
     if (favoritesRecycler != null && header != Header.NONE) {
       favoritesAdapter = new FavoritesCarouselAdapter(getContext(), contactSelectedListener);
       favoritesRecycler.setLayoutManager(
           new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
       favoritesRecycler.setAdapter(favoritesAdapter);
+      if (PermissionsUtil.hasContactsReadPermissions(getContext())) {
+        Context appContext = getContext().getApplicationContext();
+        ImmutableList<SpeedDialUiItem> cached =
+            UiItemLoaderComponent.get(appContext).speedDialUiItemMutator().getCachedUiItems();
+        if (cached != null) {
+          applyFavorites(toOrderedFavoriteItems(cached), appContext);
+        } else if (contactsAppBar != null
+            && StorageComponent.get(appContext)
+                .unencryptedSharedPrefs()
+                .getBoolean(KEY_HAS_FAVORITES, false)) {
+          contactsAppBar.setMinimumHeight(
+              Math.round(118 * getResources().getDisplayMetrics().density));
+          favoritesRecycler.setVisibility(View.INVISIBLE);
+        }
+      }
     }
     recyclerView = view.findViewById(R.id.recycler_view);
     adapter = new ContactsAdapter(getContext(), header, contactSelectedListener);
@@ -260,6 +280,10 @@ public class ContactsFragment extends Fragment
   @Override
   public void onResume() {
     super.onResume();
+    if (skipNextResumeReload) {
+      skipNextResumeReload = false;
+      return;
+    }
     if (getActivity() != null
         && isAdded()
         && PermissionsUtil.hasContactsReadPermissions(getContext())) {
@@ -363,6 +387,7 @@ public class ContactsFragment extends Fragment
   }
 
   private void loadContacts() {
+    skipNextResumeReload = true;
     LoaderManager.getInstance(this).initLoader(0, null, this);
     recyclerView.setVisibility(View.VISIBLE);
     emptyContentView.setVisibility(View.GONE);
@@ -387,13 +412,7 @@ public class ContactsFragment extends Fragment
             if (!isAdded() || favoritesRecycler == null || favoritesAdapter == null) {
               return;
             }
-            List<FavoriteContactItem> favorites = toOrderedFavoriteItems(speedDialUiItems);
-            if (favorites.isEmpty()) {
-              favoritesRecycler.setVisibility(View.GONE);
-            } else {
-              favoritesRecycler.setVisibility(View.VISIBLE);
-              favoritesAdapter.setItems(favorites);
-            }
+            applyFavorites(toOrderedFavoriteItems(speedDialUiItems), appContext);
           }
 
           @Override
@@ -415,6 +434,24 @@ public class ContactsFragment extends Fragment
                     }
                   });
             });
+  }
+
+  private void applyFavorites(List<FavoriteContactItem> favorites, Context appContext) {
+    if (contactsAppBar != null) {
+      contactsAppBar.setMinimumHeight(0);
+    }
+    boolean hasFavorites = !favorites.isEmpty();
+    StorageComponent.get(appContext)
+        .unencryptedSharedPrefs()
+        .edit()
+        .putBoolean(KEY_HAS_FAVORITES, hasFavorites)
+        .apply();
+    if (!hasFavorites) {
+      favoritesRecycler.setVisibility(View.GONE);
+    } else {
+      favoritesRecycler.setVisibility(View.VISIBLE);
+      favoritesAdapter.setItems(favorites);
+    }
   }
 
   private static List<FavoriteContactItem> toOrderedFavoriteItems(

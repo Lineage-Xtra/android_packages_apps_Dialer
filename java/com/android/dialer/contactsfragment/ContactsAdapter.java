@@ -77,7 +77,12 @@ final class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
   }
 
   void setUpcomingEvents(List<UpcomingEventItem> upcomingEvents) {
-    this.upcomingEvents = upcomingEvents != null ? upcomingEvents : Collections.emptyList();
+    List<UpcomingEventItem> next =
+        upcomingEvents != null ? upcomingEvents : Collections.emptyList();
+    if (this.upcomingEvents.equals(next)) {
+      return;
+    }
+    this.upcomingEvents = next;
     notifyDataSetChanged();
   }
 

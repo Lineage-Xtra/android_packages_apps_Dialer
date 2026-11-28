@@ -31,6 +31,7 @@ import android.provider.ContactsContract.Contacts;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.android.dialer.common.Assert;
@@ -96,6 +97,7 @@ public final class SpeedDialUiItemMutator {
   private final DialerFutureSerializer dialerFutureSerializer = new DialerFutureSerializer();
   private final ContactDisplayPreferences contactDisplayPreferences;
   private final HighResolutionPhotoRequester highResolutionPhotoRequester;
+  @Nullable private volatile ImmutableList<SpeedDialUiItem> cachedUiItems;
 
   @Inject
   public SpeedDialUiItemMutator(
@@ -107,6 +109,12 @@ public final class SpeedDialUiItemMutator {
     this.backgroundExecutor = backgroundExecutor;
     this.contactDisplayPreferences = contactDisplayPreferences;
     this.highResolutionPhotoRequester = highResolutionPhotoRequester;
+  }
+
+  /** Returns the most recently loaded SpeedDialUiItems, or null if not yet loaded. */
+  @Nullable
+  public ImmutableList<SpeedDialUiItem> getCachedUiItems() {
+    return cachedUiItems;
   }
 
   /**
@@ -307,7 +315,10 @@ public final class SpeedDialUiItemMutator {
             ImmutableList.copyOf(entriesToDelete));
     Trace.endSection(); // insertUpdateAndDelete
     Trace.endSection(); // loadSpeedDialUiItemsInternal
-    return speedDialUiItemsWithUpdatedIds(speedDialUiItems, insertedEntriesToIdsMap);
+    ImmutableList<SpeedDialUiItem> result =
+        speedDialUiItemsWithUpdatedIds(speedDialUiItems, insertedEntriesToIdsMap);
+    cachedUiItems = result;
+    return result;
   }
 
   @WorkerThread

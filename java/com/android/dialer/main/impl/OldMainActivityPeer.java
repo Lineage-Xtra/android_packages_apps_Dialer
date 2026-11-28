@@ -1010,6 +1010,28 @@ public class OldMainActivityPeer implements MainActivityPeer, FragmentUtilListen
       showFragment(fragment == null ? DialerHomeFragment.newInstance() : fragment, HOME_TAG);
 
       fab.hide();
+      preloadContactsFragment();
+    }
+
+    private void preloadContactsFragment() {
+      if (fragmentManager.findFragmentByTag(CONTACTS_TAG) != null) {
+        return;
+      }
+      bottomSheet.post(
+          () -> {
+            if (activity.isFinishing()
+                || activity.isDestroyed()
+                || !activity.isSafeToCommitTransactions()
+                || fragmentManager.findFragmentByTag(CONTACTS_TAG) != null) {
+              return;
+            }
+            ContactsFragment contactsFragment = ContactsFragment.newInstance(Header.ADD_CONTACT);
+            fragmentManager
+                .beginTransaction()
+                .add(R.id.fragment_container, contactsFragment, CONTACTS_TAG)
+                .hide(contactsFragment)
+                .commit();
+          });
     }
 
     private static void showPromotionBottomSheet(Context context, View view) {
