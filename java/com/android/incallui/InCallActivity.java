@@ -23,11 +23,12 @@ import android.app.ActivityManager.TaskDescription;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.KeyguardManager;
+import android.app.WallpaperColors;
+import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.PixelFormat;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
@@ -117,7 +118,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /** Version of {@link InCallActivity} that shows the new UI */
 public class InCallActivity extends TransactionSafeFragmentActivity
@@ -152,7 +152,6 @@ public class InCallActivity extends TransactionSafeFragmentActivity
   private ImageView callingCardBgView;
   private View callingCardScrimView;
   @Nullable private String currentCallingCardUri;
-  @Nullable private Consumer<Boolean> crossWindowBlurListener;
   private SelectPhoneAccountDialogFragment selectPhoneAccountDialogFragment;
   private String dtmfTextToPrepopulate;
   private boolean allowOrientationChange;
@@ -452,12 +451,6 @@ public class InCallActivity extends TransactionSafeFragmentActivity
     super.onStart();
 
     isVisible = true;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      if (crossWindowBlurListener == null) {
-        crossWindowBlurListener = enabled -> updateCallBackdrop(0f);
-      }
-      getWindowManager().addCrossWindowBlurEnabledListener(crossWindowBlurListener);
-    }
     showMainInCallFragment();
 
     InCallPresenter.getInstance().setActivity(this);
@@ -538,9 +531,6 @@ public class InCallActivity extends TransactionSafeFragmentActivity
   protected void onStop() {
     Trace.beginSection("InCallActivity.onStop");
     isVisible = false;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && crossWindowBlurListener != null) {
-      getWindowManager().removeCrossWindowBlurEnabledListener(crossWindowBlurListener);
-    }
     super.onStop();
 
     // Disconnects the call waiting for a phone account when the activity is hidden (e.g., after the
@@ -928,37 +918,28 @@ public class InCallActivity extends TransactionSafeFragmentActivity
     callingCardScrimView.setVisibility(View.VISIBLE);
   }
 
-  private void clearBlurBehind() {
-    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      WindowManager.LayoutParams lp = getWindow().getAttributes();
-      if (lp.getBlurBehindRadius() != 0) {
-        lp.setBlurBehindRadius(0);
-        getWindow().setAttributes(lp);
+  private void resetCallingCardViews() {
+    currentCallingCardUri = null;
+    if (callingCardBgView != null) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        callingCardBgView.setRenderEffect(null);
       }
-      getWindow().setBackgroundBlurRadius(0);
+      callingCardBgView.setImageDrawable(null);
+      callingCardBgView.setVisibility(View.GONE);
+    }
+    if (callingCardScrimView != null) {
+      callingCardScrimView.setVisibility(View.GONE);
     }
   }
 
   private void updateCallBackdrop(@FloatRange(from = -1f, to = 1.0f) float progress) {
+    DialerCall call = getBackdropCall();
     if (didShowVideoCallScreen) {
-      clearBlurBehind();
-      currentCallingCardUri = null;
-      if (callingCardBgView != null) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          callingCardBgView.setRenderEffect(null);
-        }
-        callingCardBgView.setImageDrawable(null);
-        callingCardBgView.setVisibility(View.GONE);
-      }
-      if (callingCardScrimView != null) {
-        callingCardScrimView.setVisibility(View.GONE);
-      }
-      updateGradientWindowBackground(progress);
+      resetCallingCardViews();
+      updateGradientWindowBackground(progress, call);
       return;
     }
 
-    DialerCall call = getBackdropCall();
     String cardUri =
         (call != null && call.getNumber() != null)
             ? CallingCardManager.getCardUri(this, call.getNumber())
@@ -966,7 +947,6 @@ public class InCallActivity extends TransactionSafeFragmentActivity
     boolean isVoiceInCall = !didShowAnswerScreen && (didShowInCallScreen || didShowRttCallScreen);
 
     if (cardUri != null && callingCardBgView != null) {
-      clearBlurBehind();
       if (!TextUtils.equals(currentCallingCardUri, cardUri)) {
         currentCallingCardUri = cardUri;
         Uri parsedUri = cardUri.startsWith("/") ? Uri.fromFile(new File(cardUri)) : Uri.parse(cardUri);
@@ -989,54 +969,13 @@ public class InCallActivity extends TransactionSafeFragmentActivity
 
       clearOpaqueMainBackgrounds();
       backgroundDrawable = null;
-      getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
+      getWindow().setBackgroundDrawable(new ColorDrawable(0xFF121318));
       return;
     }
 
-    currentCallingCardUri = null;
-    if (callingCardBgView != null) {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        callingCardBgView.setRenderEffect(null);
-      }
-      callingCardBgView.setImageDrawable(null);
-      callingCardBgView.setVisibility(View.GONE);
-    }
-
-    if (isVoiceInCall && !isInMultiWindowMode()) {
-      clearOpaqueMainBackgrounds();
-      getWindow().setFormat(PixelFormat.TRANSLUCENT);
-      getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
-      boolean blurEnabled =
-          Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-              && getWindowManager().isCrossWindowBlurEnabled();
-      if (blurEnabled) {
-        int blurPx = Math.min(120, Math.round(40f * getResources().getDisplayMetrics().density));
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-        WindowManager.LayoutParams lp = getWindow().getAttributes();
-        if (lp.getBlurBehindRadius() != blurPx) {
-          lp.setBlurBehindRadius(blurPx);
-          getWindow().setAttributes(lp);
-        }
-        getWindow().setBackgroundBlurRadius(blurPx);
-        setScrimGradient(0x66000000, 0x4D000000, 0x7A000000);
-      } else {
-        clearBlurBehind();
-        ThemeColorManager themeColorManager = InCallPresenter.getInstance().getThemeColorManager();
-        setScrimGradient(
-            ColorUtils.setAlphaComponent(themeColorManager.getBackgroundColorTop(), 0xCC),
-            ColorUtils.setAlphaComponent(themeColorManager.getBackgroundColorMiddle(), 0xC0),
-            ColorUtils.setAlphaComponent(themeColorManager.getBackgroundColorBottom(), 0xD8));
-      }
-      backgroundDrawable = null;
-      getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-      return;
-    }
-
-    clearBlurBehind();
-    if (callingCardScrimView != null) {
-      callingCardScrimView.setVisibility(View.GONE);
-    }
-    updateGradientWindowBackground(progress);
+    resetCallingCardViews();
+    clearOpaqueMainBackgrounds();
+    updateGradientWindowBackground(progress, call);
   }
 
   private void clearOpaqueMainBackgrounds() {
@@ -1054,28 +993,82 @@ public class InCallActivity extends TransactionSafeFragmentActivity
     }
   }
 
-  private void updateGradientWindowBackground(@FloatRange(from = -1f, to = 1.0f) float progress) {
+  /**
+   * Computes 3 opaque backdrop stops from wallpaper or Monet palette so calls without a calling
+   * card never rely on translucent window tearing or fade to pure black.
+   */
+  private int[] resolveOpaqueFallbackColors(@Nullable DialerCall call) {
     ThemeColorManager themeColorManager = InCallPresenter.getInstance().getThemeColorManager();
-    @ColorInt int top;
-    @ColorInt int middle;
-    @ColorInt int bottom;
-    @ColorInt int gray = 0x66000000;
-
-    if (isInMultiWindowMode()) {
-      top = themeColorManager.getBackgroundColorSolid();
-      middle = themeColorManager.getBackgroundColorSolid();
-      bottom = themeColorManager.getBackgroundColorSolid();
-    } else {
-      top = themeColorManager.getBackgroundColorTop();
-      middle = themeColorManager.getBackgroundColorMiddle();
-      bottom = themeColorManager.getBackgroundColorBottom();
+    if (call != null && call.isSpam()) {
+      if (isInMultiWindowMode()) {
+        int solid = 0xFF000000 | themeColorManager.getBackgroundColorSolid();
+        return new int[] {solid, solid, solid};
+      }
+      return new int[] {
+        0xFF000000 | themeColorManager.getBackgroundColorTop(),
+        0xFF000000 | themeColorManager.getBackgroundColorMiddle(),
+        0xFF000000 | themeColorManager.getBackgroundColorBottom()
+      };
     }
 
+    if (isInMultiWindowMode()) {
+      int solid = 0xFF000000 | themeColorManager.getBackgroundColorSolid();
+      return new int[] {solid, solid, solid};
+    }
+
+    WallpaperColors wallpaperColors = null;
+    try {
+      WallpaperManager wallpaperManager = WallpaperManager.getInstance(this);
+      if (wallpaperManager != null) {
+        wallpaperColors = wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
+      }
+    } catch (RuntimeException ignored) {
+      // Fall back cleanly to Monet dynamic system tokens if wallpaper colors are unavailable.
+    }
+
+    @ColorInt int primaryTone;
+    @ColorInt int secondaryTone;
+    @ColorInt int tertiaryTone;
+    if (wallpaperColors != null) {
+      primaryTone = 0xFF000000 | wallpaperColors.getPrimaryColor().toArgb();
+      secondaryTone =
+          wallpaperColors.getSecondaryColor() != null
+              ? (0xFF000000 | wallpaperColors.getSecondaryColor().toArgb())
+              : primaryTone;
+      tertiaryTone =
+          wallpaperColors.getTertiaryColor() != null
+              ? (0xFF000000 | wallpaperColors.getTertiaryColor().toArgb())
+              : secondaryTone;
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      primaryTone = getColor(android.R.color.system_accent1_700);
+      secondaryTone = getColor(android.R.color.system_accent2_800);
+      tertiaryTone = getColor(android.R.color.system_neutral1_900);
+    } else {
+      primaryTone = 0xFF000000 | themeColorManager.getBackgroundColorTop();
+      secondaryTone = 0xFF000000 | themeColorManager.getBackgroundColorMiddle();
+      tertiaryTone = 0xFF000000 | themeColorManager.getBackgroundColorBottom();
+    }
+
+    return new int[] {
+      0xFF000000 | ColorUtils.blendARGB(0xFF0E1218, primaryTone, 0.48f),
+      0xFF000000 | ColorUtils.blendARGB(0xFF10141C, secondaryTone, 0.34f),
+      0xFF000000 | ColorUtils.blendARGB(0xFF0A0D12, tertiaryTone, 0.24f)
+    };
+  }
+
+  private void updateGradientWindowBackground(
+      @FloatRange(from = -1f, to = 1.0f) float progress, @Nullable DialerCall call) {
+    int[] stops = resolveOpaqueFallbackColors(call);
+    @ColorInt int top = stops[0];
+    @ColorInt int middle = stops[1];
+    @ColorInt int bottom = stops[2];
+    @ColorInt int rejectTint = 0xFF1C1E24;
+
     if (progress < 0) {
-      float correctedProgress = Math.abs(progress);
-      top = ColorUtils.blendARGB(top, gray, correctedProgress);
-      middle = ColorUtils.blendARGB(middle, gray, correctedProgress);
-      bottom = ColorUtils.blendARGB(bottom, gray, correctedProgress);
+      float correctedProgress = Math.min(1f, Math.abs(progress));
+      top = ColorUtils.blendARGB(top, rejectTint, correctedProgress * 0.65f);
+      middle = ColorUtils.blendARGB(middle, rejectTint, correctedProgress * 0.65f);
+      bottom = ColorUtils.blendARGB(bottom, rejectTint, correctedProgress * 0.65f);
     }
 
     boolean backgroundDirty = false;

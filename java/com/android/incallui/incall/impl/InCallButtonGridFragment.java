@@ -94,6 +94,8 @@ public class InCallButtonGridFragment extends Fragment {
     layoutManager =
         new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false);
     toolsPager.setLayoutManager(layoutManager);
+    toolsPager.setHasFixedSize(true);
+    toolsPager.setItemAnimator(null);
 
     PagerSnapHelper snapHelper = new PagerSnapHelper();
     snapHelper.attachToRecyclerView(toolsPager);
@@ -300,10 +302,12 @@ public class InCallButtonGridFragment extends Fragment {
       List<Integer> pageIds = pages.get(position);
       for (int i = 0; i < BUTTONS_PER_PAGE; i++) {
         CheckableLabeledButton slot = holder.slots[i];
+        slot.jumpDrawablesToCurrentState();
         if (i < pageIds.size()) {
           ButtonController controller = controllersById.get(pageIds.get(i));
           if (controller != null) {
             controller.setButton(slot);
+            slot.jumpDrawablesToCurrentState();
             holder.boundControllers.add(controller);
             continue;
           }
